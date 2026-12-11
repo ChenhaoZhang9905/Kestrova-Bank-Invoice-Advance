@@ -65,6 +65,36 @@ try {
     }
     & $Python --version
 
+    Step "Install Visual C++ runtime"
+    $vcMarker = Join-Path $env:SystemRoot "System32\msvcp140.dll"
+    if (-not (Test-Path $vcMarker)) {
+        $vcInstaller = Join-Path $env:TEMP "vc_redist.x64.exe"
+        $vcUrl = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+        $vcDownloaded = $false
+        try {
+            if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+                & curl.exe -L --fail --retry 5 --retry-all-errors --connect-timeout 20 `
+                    --max-time 900 -o $vcInstaller $vcUrl
+                if ($LASTEXITCODE -eq 0) { $vcDownloaded = $true }
+            }
+            if (-not $vcDownloaded) {
+                Invoke-WebRequest -Uri $vcUrl -OutFile $vcInstaller -UseBasicParsing -TimeoutSec 600
+                $vcDownloaded = $true
+            }
+        } catch {
+            Write-Host "VC++ download failed: $($_.Exception.Message)"
+        }
+        if (-not $vcDownloaded) { throw "Could not download the Visual C++ redistributable." }
+        $vcProc = Start-Process -FilePath $vcInstaller `
+            -ArgumentList "/install /quiet /norestart" -Wait -PassThru
+        Write-Host "VC++ installer exit code: $($vcProc.ExitCode)"
+        if ($vcProc.ExitCode -notin @(0, 3010)) {
+            throw "VC++ installer failed with exit code $($vcProc.ExitCode)."
+        }
+    } else {
+        Write-Host "VC++ runtime already present"
+    }
+
     Step "Install Python dependencies"
     & $Python -m pip install --disable-pip-version-check --no-input --quiet `
         -r (Join-Path $Root "requirements.txt") `
