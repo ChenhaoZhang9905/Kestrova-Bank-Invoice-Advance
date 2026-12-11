@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Kestrova · Invoice Advance Desk{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="app-shell">
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/">
+      <span class="brand-mark">K</span>
+      <span class="brand-text"><strong>KESTROVA</strong><small>BANK · TRADE FINANCE</small></span>
+    </a>
+
+    <nav class="side-nav" aria-label="Primary">
+      <span class="side-label">OPERATIONS</span>
+      <a href="/" class="{% if (request.url.path == '/' and request.query_params.get('mine') != '1') or request.url.path.startswith('/case') %}active{% endif %}">
+        <span class="nav-ico">▤</span><span>Case desk</span>
+      </a>
+      <a href="/?mine=1" class="{% if request.url.path == '/' and request.query_params.get('mine') == '1' %}active{% endif %}">
+        <span class="nav-ico">✓</span><span>My work</span>
+        {% if my_count %}<span class="nav-count">{{ my_count }}</span>{% endif %}
+      </a>
+      <a href="/intake" class="{% if request.url.path.startswith('/intake') %}active{% endif %}">
+        <span class="nav-ico">⇪</span><span>Intake &amp; processing</span>
+      </a>
+
+      <span class="side-label second">OUTPUTS</span>
+      <a href="/results" class="{% if request.url.path.startswith('/results') %}active{% endif %}">
+        <span class="nav-ico">{ }</span><span>Results JSON</span>
+      </a>
+
+      <span class="side-label second">INTEGRATION</span>
+      <a href="/backend" class="{% if request.url.path.startswith('/backend') %}active{% endif %}">
+        <span class="nav-ico">⇄</span><span>Backend API</span>
+      </a>
+
+      <span class="side-label second">GOVERNANCE</span>
+      <a href="/policy" class="{% if request.url.path.startswith('/policy') %}active{% endif %}">
+        <span class="nav-ico">§</span><span>Policy &amp; rules</span>
+      </a>
+      <a href="/assumptions" class="{% if request.url.path.startswith('/assumptions') %}active{% endif %}">
+        <span class="nav-ico">≡</span><span>Assumptions</span>
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <div class="side-note">
+        <span class="pulse"></span>
+        <div><strong>Prototype · local</strong><span>Monetary date 20 Nov 2026</span></div>
+      </div>
+      <div class="side-user">
+        <span class="avatar">{{ user.initials }}</span>
+        <div>
+          <strong>{{ user.name }}</strong>
+          <span>{{ user.roles|join(' · ')|replace('_',' ') }}</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <span class="topbar-kicker">{% block topbar_kicker %}INVOICE ADVANCE DESK{% endblock %}</span>
+        <strong>{% block topbar_title %}Case desk{% endblock %}</strong>
+      </div>
+
+      <form class="global-search" action="/" method="get" role="search">
+        <span class="search-glyph">⌕</span>
+        <input name="q" value="{{ q|default('') }}" placeholder="Search application no., customer or ID" aria-label="Search cases">
+      </form>
+
+      <div class="topbar-right">
+        <span class="env-chip"><span class="pulse"></span>PROTOTYPE · SEEDED</span>
+        <form class="user-switch" method="get" action="/switch">
+          <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+          <label for="uid">Acting as</label>
+          <select id="uid" name="uid" onchange="this.form.submit()">
+            {% for u in users %}
+            <option value="{{ u.id }}" {% if u.id == user.id %}selected{% endif %}>{{ u.name }} — {{ u.roles|join(' / ') }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+    </header>
+
+    <main class="page">
+      {% if msg %}<div class="flash {{ kind }}">{{ msg }}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+      <span>Kestrova Bank · Agentic Invoice Advance Desk</span>
+      <span>Agents recommend. Humans approve. Arithmetic is deterministic.</span>
+    </footer>
+  </div>
+</div>
+</body>
+</html>

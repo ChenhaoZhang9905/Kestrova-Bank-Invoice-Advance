@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Not found · Kestrova{% endblock %}
+{% block topbar_kicker %}NOT FOUND{% endblock %}
+{% block topbar_title %}404{% endblock %}
+
+{% block content %}
+<section class="not-found">
+  <p class="eyebrow">404 · NOT FOUND</p>
+  <h1>That case is not on the desk</h1>
+  <p class="lede">The application number, folder or page you followed does not exist in this prototype.</p>
+  <div class="row-actions">
+    <a class="btn primary" href="/">Back to case desk</a>
+    <a class="btn" href="/intake">Open intake</a>
+  </div>
+</section>
+{% endblock %}

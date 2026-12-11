@@ -1,0 +1,656 @@
+{% extends "base.html" %}
+{% block title %}{{ case.application_no }} · Kestrova{% endblock %}
+{% block topbar_kicker %}CASE FILE · {{ case.folder }}{% endblock %}
+{% block topbar_title %}{{ case.application_no }}{% endblock %}
+
+{% block content %}
+<a class="back" href="/">← Case desk</a>
+
+<header class="case-head">
+  <div class="case-head-main">
+    <div class="title-row">
+      <h1>{{ case.application_no }}</h1>
+      <span class="status status-{{ case.status|lower|replace('_','-') }}">{{ case.status|replace('_',' ') }}</span>
+      <span class="pill risk-{{ case.risk_band|lower }}">{{ case.risk_band }} · {{ case.risk_score }}</span>
+    </div>
+    <p class="case-sub">
+      {{ case.customer_name }} <span class="sep">·</span> {{ case.customer_id }}
+      <span class="sep">·</span> {{ case.transaction_type|replace('_',' ')|title }}
+      <span class="sep">·</span> Application {{ case.application_date }}
+      <span class="sep">·</span> {{ case.documents|length }} documents · {{ case.extractions|length }} fields
+    </p>
+  </div>
+  <div class="route-box">
+    <span>RECOMMENDED ROUTE</span>
+    <strong>{{ case.route }}</strong>
+    {% if case.sla and case.sla.due %}<small class="route-sla">SLA due {{ case.sla.due }} · {{ case.sla.state }}</small>{% endif %}
+  </div>
+</header>
+
+<nav class="case-nav" aria-label="Case sections">
+  <a href="#summary">Summary</a>
+  <a href="#documents">Documents</a>
+  <a href="#extraction">Extraction</a>
+  <a href="#checks">Checks</a>
+  <a href="#invoices">Invoices</a>
+  <a href="#screening">Screening</a>
+  <a href="#risk">Risk</a>
+  <a href="#decision">Decision</a>
+  <a href="#audit">Audit</a>
+  <a href="#output">Output</a>
+</nav>
+
+<section class="summary-grid" id="summary">
+  <div class="metric primary">
+    <span class="metric-label">Recommended advance</span>
+    <strong class="metric-value">${{ case.advance|money }}</strong>
+    <span class="metric-foot">Unrounded {{ case.advance_unrounded|money }} · binding cap: {{ case.binding_cap }}</span>
+  </div>
+  <div class="metric">
+    <span class="metric-label">Eligible value</span>
+    <strong class="metric-value">${{ case.eligible|money }}</strong>
+    <span class="metric-foot">after exclusions &amp; proration</span>
+  </div>
+  <div class="metric">
+    <span class="metric-label">Tenor</span>
+    <strong class="metric-value">{% if case.tenor %}{{ case.tenor }} days{% else %}—{% endif %}</strong>
+    <span class="metric-foot">Maturity {{ case.maturity }}</span>
+  </div>
+  <div class="metric">
+    <span class="metric-label">Utilisation after</span>
+    <strong class="metric-value">{{ '%.1f'|format(case.utilisation) }}%</strong>
+    <span class="metric-foot">of {{ case.customer_name }} facility</span>
+  </div>
+  <div class="metric risk-metric">
+    <span class="metric-label">Risk score</span>
+    <strong class="metric-value">{{ case.risk_score }} <small>{{ case.risk_band }}</small></strong>
+    <div class="risk-meter"><span class="risk-fill band-{{ case.risk_band|lower }}" style="width: {{ [case.risk_score, 100]|min }}%"></span></div>
+    <span class="metric-foot">0–19 low · 20–44 medium · 45+ high</span>
+  </div>
+</section>
+
+<section class="panel calc-panel">
+  <div class="panel-head">
+    <div>
+      <h2>Deterministic calculation</h2>
+      <p class="muted">Requested {{ case.requested_amount|money }} {{ case.requested_currency }} · margin {{ (case.margin * 100)|round|int }}% · available {{ case.available|money }}</p>
+    </div>
+    <span class="muted mono">NO LLM ARITHMETIC</span>
+  </div>
+  <div class="calc-row"><span>ADVANCE</span><code>{{ calc.advance }}</code></div>
+  <div class="calc-row"><span>TENOR</span><code>{{ calc.tenor }}</code></div>
+  <div class="calc-row"><span>UTILISATION</span><code>{{ calc.utilisation }}</code></div>
+  <div class="calc-row"><span>BINDING CAP</span><code>{{ case.binding_reason }}</code></div>
+</section>
+
+<div class="case-grid">
+  <div class="case-main">
+
+    <section class="panel" id="documents">
+      <div class="panel-head">
+        <div>
+          <h2>Documents</h2>
+          <p class="muted">Classified by content, not filename. UNKNOWN files are ignored and audited.</p>
+        </div>
+        <span class="muted mono">{{ case.documents|length }} FILES</span>
+      </div>
+
+      <div class="req-docs">
+        <span class="req-label">REQUIRED FOR {{ case.transaction_type|replace('_',' ') }}</span>
+        {% for t in case.required_documents %}
+        <span class="req-doc {% if t in case.missing_documents %}missing{% else %}present{% endif %}">
+          {% if t in case.missing_documents %}✕{% else %}✓{% endif %} {{ t|replace('_',' ') }}
+        </span>
+        {% endfor %}
+      </div>
+      {% if case.missing_documents %}
+      <div class="callout danger doc-callout">
+        <strong>Missing: {{ case.missing_documents|join(', ')|replace('_',' ') }}</strong>
+        <span>The case cannot be priced or submitted until these documents are received and re-run through intake.</span>
+      </div>
+      {% endif %}
+
+      <div class="table-wrap">
+        <table class="table docs">
+          <thead>
+            <tr><th>File</th><th>Classified type</th><th>Confidence</th><th>Note</th></tr>
+          </thead>
+          <tbody>
+            {% for d in case.documents %}
+            <tr class="{% if d.ignored %}ignored{% endif %}">
+              <td class="mono">{{ d.file }} {% if d.ignored %}<span class="chip">IGNORED</span>{% endif %}</td>
+              <td><span class="doc-type">{{ d.type|replace('_',' ') }}</span></td>
+              <td>
+                <div class="conf {% if d.confidence < 0.8 %}low{% endif %}"><span class="bar" style="width: {{ (d.confidence * 100)|round|int }}%"></span></div>
+                <span class="conf-num">{{ (d.confidence * 100)|round|int }}%</span>
+              </td>
+              <td class="muted">{{ d.note }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="extraction">
+      <div class="panel-head">
+        <div>
+          <h2>Extracted fields</h2>
+          <p class="muted">Every value carries page, source text and confidence. Critical fields below 0.80 must be confirmed or corrected before submission.</p>
+        </div>
+        <span class="muted mono">{{ case.extractions|length }} FIELDS</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table extraction">
+          <thead>
+            <tr><th>Field</th><th>Value</th><th>Conf.</th><th>Page</th><th>Source evidence</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% set ns = namespace(file='') %}
+            {% for x in case.extractions %}
+              {% if x.file != ns.file %}
+                <tr class="group"><td colspan="6">{{ x.file }}</td></tr>
+                {% set ns.file = x.file %}
+              {% endif %}
+              <tr class="{% if x.confidence < 0.8 and not x.confirmed and not x.corrected %}lowconf{% endif %}">
+                <td><code>{{ x.field }}</code>{% if x.critical %}<span class="crit" title="Critical field">●</span>{% endif %}</td>
+                <td class="value">
+                  {% if x.corrected %}
+                    <span class="orig">{{ x.value }}</span> <strong>{{ x.corrected }}</strong>
+                    <span class="chip corrected">CORRECTED</span>
+                    {% if x.correction_reason %}<span class="correction-note">Reason: {{ x.correction_reason }}</span>{% endif %}
+                  {% elif x.confirmed %}
+                    {{ x.value }} <span class="chip ok">CONFIRMED</span>
+                  {% else %}
+                    {{ x.value }}
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="conf {% if x.confidence < 0.8 %}low{% endif %}"><span class="bar" style="width: {{ (x.confidence * 100)|round|int }}%"></span></div>
+                  <span class="conf-num">{{ (x.confidence * 100)|round|int }}%</span>
+                </td>
+                <td class="mono">p.{{ x.page }}</td>
+                <td class="source">{{ x.source }}</td>
+                <td class="row-actions">
+                  {% if can_correct and x.confidence < 0.8 and not x.confirmed and not x.corrected %}
+                    <form method="post" action="/case/{{ case.application_no }}/confirm/{{ loop.index0 }}">
+                      <button class="btn tiny" type="submit">Confirm</button>
+                    </form>
+                  {% endif %}
+                  {% if can_correct %}
+                    <details class="edit">
+                      <summary>Edit</summary>
+                      <form method="post" action="/case/{{ case.application_no }}/correct/{{ loop.index0 }}">
+                        <input name="value" value="{{ x.corrected or x.value }}" required>
+                        <input name="reason" placeholder="Correction reason (audit)">
+                        <button class="btn tiny primary" type="submit">Save</button>
+                      </form>
+                    </details>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="checks">
+      <div class="panel-head">
+        <div>
+          <h2>Deterministic checks</h2>
+          <p class="muted">All C, T, D, P, S and L rules are evaluated. CRITICAL blocks submission; MAJOR needs acknowledgement.</p>
+        </div>
+        <span class="muted mono">{{ case.checks|length }} RULES</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table checks">
+          <thead>
+            <tr><th>Rule</th><th>Check</th><th>Tier</th><th>Result</th><th class="num">Points</th><th>Evidence</th></tr>
+          </thead>
+          <tbody>
+            {% for k in case.checks %}
+            <tr class="check-{{ k.result|lower }}">
+              <td><strong class="mono">{{ k.id }}</strong><span class="sub">{{ k.group }}</span></td>
+              <td>{{ k.title }}<span class="sub">Effect: {{ k.effect }}</span></td>
+              <td><span class="chip {% if k.tier == 'MUST' %}must{% endif %}">{{ k.tier }}</span></td>
+              <td>
+                <span class="check-result {{ k.result|lower }}">
+                  {% if k.result == 'PASS' %}✓{% elif k.result == 'FAIL' %}✕{% elif k.result == 'WARN' %}△{% else %}—{% endif %}
+                  {{ k.result }}
+                </span>
+              </td>
+              <td class="num mono">{% if k.points %}+{{ k.points }}{% else %}—{% endif %}</td>
+              <td class="muted small">{{ k.detail }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="invoices">
+      <div class="panel-head">
+        <div>
+          <h2>Invoices &amp; eligible value</h2>
+          <p class="muted">FX as of 20 Nov 2026 · USD 1.00 · EUR 1.08 · GBP 1.27. Value used is shown in the invoice currency; eligibility is in USD.</p>
+        </div>
+        <span class="muted mono">ELIGIBLE ${{ case.eligible|money }}</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table invoices wide">
+          <thead>
+            <tr>
+              <th>Invoice</th>
+              <th class="num">Value used</th>
+              <th class="num">FX</th>
+              <th class="num">Base USD</th>
+              <th>Shipped / invoiced</th>
+              <th class="num">Eligible</th>
+              <th>Why</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in case.invoices %}
+            <tr>
+              <td>
+                <strong class="mono">{{ inv.invoice_no }}</strong>
+                <span class="sub">{{ inv.currency }} · terms {{ inv.payment_terms_days or '—' }}d · due {{ inv.due_date }}</span>
+                <span class="sub">Goods {{ inv.goods_value|money }} · freight {{ inv.freight|money }} · stated {{ inv.stated_total|money }}</span>
+                <div class="transport-list">
+                  <span class="transport-label">TRANSPORT</span>
+                  {% for t in inv.transport_list %}
+                  <span class="transport-line">{{ t.doc_no }} · {{ t.date }} · {{ t.quantity }}</span>
+                  {% else %}
+                  <span class="transport-line missing">No transport document</span>
+                  {% endfor %}
+                </div>
+              </td>
+              <td class="num mono">{{ inv.currency }} {{ inv.value_used|money }}</td>
+              <td class="num mono">{{ inv.fx_rate }}</td>
+              <td class="num mono">${{ inv.eligible_base_usd|money }}</td>
+              <td class="small">
+                <span class="mono">{{ inv.shipped_qty }} / {{ inv.invoiced_qty }}</span>
+                <span class="sub">{{ (inv.ratio * 100)|round|int }}% shipped</span>
+              </td>
+              <td class="num mono {% if inv.eligible == 0 %}zero{% endif %}">${{ inv.eligible|money }}</td>
+              <td class="muted small">{{ inv.reason or 'Eligible' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr><td colspan="5">Total eligible value</td><td class="num mono">${{ case.eligible|money }}</td><td></td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="screening">
+      <div class="panel-head">
+        <div>
+          <h2>Party screening</h2>
+          <p class="muted">Name matching normalises legal suffixes. Potential matches are 0.85+, strong matches 0.95+.</p>
+        </div>
+        <span class="muted mono">{{ case.parties|length }} PARTIES</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table parties">
+          <thead><tr><th>Party</th><th>Role</th><th>Compared to</th><th class="num">Score</th><th>Result</th><th>Rule</th></tr></thead>
+          <tbody>
+            {% for p in case.parties %}
+            {% set rl = p.result|lower %}
+            <tr>
+              <td><strong>{{ p.name }}</strong></td>
+              <td class="small muted">{{ p.role }}</td>
+              <td class="small muted">{{ p.compared_to }}</td>
+              <td class="num mono">{% if p.score is not none %}{{ '%.2f'|format(p.score) }}{% else %}—{% endif %}</td>
+              <td>
+                <span class="chip {% if 'pass' in rl or 'clear' in rl %}ok{% elif 'fail' in rl or 'strong' in rl or 'high' in rl %}bad{% endif %}">{{ p.result }}</span>
+              </td>
+              <td class="mono small">{{ p.rule }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="muted">No party screening records.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="pricing">
+      <div class="panel-head">
+        <div>
+          <h2>Commodity pricing</h2>
+          <p class="muted">Weighted average unit price across invoices, compared with the reference benchmark.</p>
+        </div>
+        <span class="muted mono">P01</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table commodities">
+          <thead><tr><th>Commodity</th><th>Quantity</th><th class="num">Weighted price</th><th class="num">Benchmark</th><th class="num">Deviation</th><th>Result</th></tr></thead>
+          <tbody>
+            {% for c in case.commodities %}
+            <tr>
+              <td><strong>{{ c.description }}</strong><span class="sub mono">{{ c.code }}</span></td>
+              <td class="mono small">{{ c.quantity }}</td>
+              <td class="num mono">${{ c.weighted_price|money }}</td>
+              <td class="num mono">${{ c.benchmark|money }}</td>
+              <td class="num mono {% if c.deviation|abs > 30 %}warn-text{% endif %}">{{ '%+.1f'|format(c.deviation) }}%</td>
+              <td><span class="chip {% if c.result == 'PASS' %}ok{% elif c.result == 'WARN' %}warn{% else %}bad{% endif %}">{{ c.result }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="muted">No commodity lines extracted.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="risk">
+      <div class="panel-head">
+        <div>
+          <h2>Risk contribution</h2>
+          <p class="muted">Country, price, duplicate, utilisation and counterparty points from the approval matrix.</p>
+        </div>
+        <span class="pill risk-{{ case.risk_band|lower }}">{{ case.risk_band }} · {{ case.risk_score }}</span>
+      </div>
+      {% if case.risk_contributions %}
+      <table class="table risk-table">
+        <thead><tr><th>Source</th><th class="num">Points</th></tr></thead>
+        <tbody>
+          {% for r in case.risk_contributions %}
+          <tr><td>{{ r.source }}</td><td class="num mono">+{{ r.points }}</td></tr>
+          {% endfor %}
+          <tr class="total"><td>Total risk score</td><td class="num mono">{{ case.risk_score }}</td></tr>
+        </tbody>
+      </table>
+      {% else %}
+        <div class="empty">No risk points contributed.</div>
+      {% endif %}
+    </section>
+
+    <section class="panel" id="audit">
+      <div class="panel-head">
+        <h2>Audit trail</h2>
+        <span class="muted mono">{{ case.audit|length }} EVENTS</span>
+      </div>
+      <table class="table audit">
+        <thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Detail</th></tr></thead>
+        <tbody>
+          {% for a in case.audit|reverse %}
+          <tr>
+            <td class="mono small muted">{{ a.time }}</td>
+            <td class="small">{{ a.actor }}</td>
+            <td class="small"><strong>{{ a.action }}</strong></td>
+            <td class="small muted">{{ a.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="output">
+      <div class="panel-head">
+        <div>
+          <h2>Results JSON</h2>
+          <p class="muted">FRS-required output for this application. Available now, regardless of workflow status.</p>
+        </div>
+        <div class="row-actions">
+          <a class="btn small" href="/results/{{ case.application_no }}.json">Download JSON</a>
+          <a class="btn small" href="/results?case_no={{ case.application_no }}">Open in Results</a>
+        </div>
+      </div>
+      <pre class="json-view">{{ result_pretty }}</pre>
+    </section>
+  </div>
+
+  <aside class="case-rail">
+    <section class="panel action-panel">
+      <div class="panel-head"><h2>Next action</h2><span class="muted mono">{{ user.roles|join(' / ')|replace('_',' ') }}</span></div>
+
+      {% if case.status == 'NEEDS_REVIEW' %}
+        {% if can_submit %}
+          {% if blockers %}
+            <div class="callout danger">
+              <strong>Submission blocked</strong>
+              <span>{{ blockers|length }} item(s) must be resolved first.</span>
+            </div>
+            <ul class="blockers">
+              {% for b in blockers %}<li>{{ b }}</li>{% endfor %}
+            </ul>
+          {% else %}
+            <div class="callout ok">
+              <strong>Ready to submit</strong>
+              <span>No CRITICAL flags, all MAJOR flags acknowledged, all low-confidence fields resolved.</span>
+            </div>
+          {% endif %}
+          <form method="post" action="/case/{{ case.application_no }}/submit">
+            <button class="btn primary wide" type="submit" {% if blockers %}disabled{% endif %}>Submit for approval</button>
+          </form>
+          <p class="hint">Submitting records you as maker. You will not be permitted to approve this case.</p>
+          {% if can_officer_reject %}
+          <details class="decision">
+            <summary>Reject at officer stage</summary>
+            <form method="post" action="/case/{{ case.application_no }}/officer-reject" class="stack">
+              <input name="comment" placeholder="Rejection reason (required)" required>
+              <button class="btn danger wide" type="submit">Reject case</button>
+            </form>
+          </details>
+          {% endif %}
+        {% else %}
+          <div class="callout neutral">
+            <strong>Officer review</strong>
+            <span>Waiting for an Operations Officer to review, acknowledge MAJOR flags and submit this case.</span>
+          </div>
+        {% endif %}
+
+      {% elif case.status.startswith('PENDING_') %}
+        <div class="level-line">
+          <span class="level-badge">{{ current_level }}</span>
+          <div><strong>Awaiting {{ current_level }} decision</strong><span>{{ level_label }}</span></div>
+        </div>
+        {% if can_approve %}
+          <form method="post" action="/case/{{ case.application_no }}/approve" class="stack">
+            <input name="comment" placeholder="Approval comment (optional)">
+            <button class="btn primary wide" type="submit">Approve at {{ current_level }}</button>
+          </form>
+          <details class="decision">
+            <summary>Reject or return</summary>
+            <form method="post" action="/case/{{ case.application_no }}/reject" class="stack">
+              <input name="comment" placeholder="Rejection reason (required)" required>
+              <button class="btn danger wide" type="submit">Reject case</button>
+            </form>
+            <form method="post" action="/case/{{ case.application_no }}/return" class="stack">
+              <input name="comment" placeholder="Return reason (required)" required>
+              <button class="btn ghost wide" type="submit">Return to officer</button>
+            </form>
+          </details>
+          <p class="hint">Segregation of duties: you may approve only one level of this case.</p>
+        {% elif user.id == case.submitted_by %}
+          <div class="callout danger">
+            <strong>Maker cannot approve</strong>
+            <span>You submitted this case. Another authorised approver must decide.</span>
+          </div>
+        {% else %}
+          <div class="callout neutral">
+            <strong>Awaiting decision</strong>
+            <span>Requires {{ level_label }}. Your current role cannot act at this level.</span>
+          </div>
+        {% endif %}
+
+      {% elif case.status == 'COMPLIANCE_HOLD' %}
+        <div class="callout hold">
+          <strong>Compliance hold</strong>
+          <span>Watchlist match or high-risk country. Clearance is required before L1.</span>
+        </div>
+        {% if can_compliance %}
+          <form method="post" action="/case/{{ case.application_no }}/compliance" class="stack">
+            <input type="hidden" name="action" value="clear">
+            <input name="comment" placeholder="Clearance note (optional)">
+            <button class="btn primary wide" type="submit">Clear hold → L1</button>
+          </form>
+          <form method="post" action="/case/{{ case.application_no }}/compliance" class="stack">
+            <input type="hidden" name="action" value="confirm">
+            <input name="comment" placeholder="Match confirmation note (required)" required>
+            <button class="btn danger wide" type="submit">Confirm match → reject</button>
+          </form>
+        {% else %}
+          <p class="hint">Awaiting a Compliance Officer. The maker and approvers cannot clear this hold.</p>
+        {% endif %}
+
+      {% elif case.status == 'DOCS_REQUESTED' %}
+        <div class="callout hold">
+          <strong>Documents requested</strong>
+          <span>The case cannot be priced or submitted until the missing documents arrive.</span>
+        </div>
+        <ul class="blockers">
+          {% for d in case.missing_documents %}<li>{{ d|replace('_',' ') }} — required</li>{% endfor %}
+          {% for f in case.flags if f.rule in ['C01', 'T03'] %}<li>{{ f.explanation }}</li>{% endfor %}
+        </ul>
+        {% if can_rerun %}
+          <form method="post" action="/case/{{ case.application_no }}/rerun" class="stack">
+            <button class="btn primary wide" type="submit">Re-run agents</button>
+          </form>
+        {% else %}
+          <p class="hint">Add the missing documents through <a href="/intake">Intake</a>. The case re-runs end-to-end once complete.</p>
+        {% endif %}
+
+      {% elif case.status in ['RECEIVED', 'PROCESSING', 'PROCESSING_FAILED'] %}
+        <div class="callout neutral">
+          <strong>{{ case.status|replace('_',' ')|title }}</strong>
+          <span>{% if case.status == 'RECEIVED' %}Application found. Agents have not started.{% elif case.status == 'PROCESSING' %}Agents are classifying, extracting and checking.{% else %}An agent step failed. No partial amounts were written.{% endif %}</span>
+        </div>
+        {% if can_process %}
+        <form method="post" action="/case/{{ case.application_no }}/processing" class="stack">
+          {% if case.status == 'RECEIVED' %}<input type="hidden" name="action" value="start"><button class="btn primary wide" type="submit">Start processing</button>{% endif %}
+          {% if case.status == 'PROCESSING_FAILED' %}<input type="hidden" name="action" value="retry"><button class="btn primary wide" type="submit">Retry processing</button>{% endif %}
+          {% if case.status == 'PROCESSING' %}
+            <input type="hidden" name="action" value="complete"><button class="btn primary wide" type="submit">Mark processing complete</button>
+          {% endif %}
+        </form>
+        {% if case.status == 'PROCESSING' %}
+        <form method="post" action="/case/{{ case.application_no }}/processing">
+          <input type="hidden" name="action" value="fail">
+          <button class="btn ghost wide" type="submit">Simulate agent failure</button>
+        </form>
+        {% endif %}
+        <p class="hint">Prototype controls: these buttons exercise the processing state machine without invoking the future engine.</p>
+        {% endif %}
+
+      {% elif case.status == 'APPROVED' %}
+        <div class="callout ok">
+          <strong>Case approved</strong>
+          <span>Final approval recorded. Advance ${{ case.advance|money }} at {{ case.tenor }} days, maturing {{ case.maturity }}.</span>
+        </div>
+
+      {% elif case.status == 'REJECTED' %}
+        <div class="callout danger">
+          <strong>Case rejected</strong>
+          <span>No advance will be funded. See the approval trail and audit for the reason.</span>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="panel" id="decision">
+      <div class="panel-head"><h2>Route &amp; required levels</h2><span class="pill risk-{{ case.risk_band|lower }}">{{ case.risk_band }}</span></div>
+      <div class="route-line">{{ case.route }}</div>
+      <ul class="levels-list">
+        {% for lv in case.levels_detail %}
+        <li class="{% if lv.required %}required{% endif %}">
+          <span class="lvl">{{ lv.level }}</span>
+          <div>
+            <strong>{{ lv.role }}</strong>
+            <span>{{ lv.reason }}</span>
+          </div>
+          {% if lv.required %}<span class="chip ok">REQUIRED</span>{% elif lv.matrix %}<span class="chip warn">OVERRIDDEN</span>{% else %}<span class="chip">NOT TRIGGERED</span>{% endif %}
+        </li>
+        {% else %}
+        <li class="empty">No approval route while documents are outstanding.</li>
+        {% endfor %}
+      </ul>
+      <dl class="meta-list slim">
+        <div><dt>Maker</dt><dd>{{ maker.name if maker else '—' }}</dd></div>
+        <div><dt>Submitted</dt><dd>{{ case.submitted_at or (case.sla.submitted if case.sla else '') or '—' }}</dd></div>
+        <div><dt>SLA</dt><dd>{% if case.sla and case.sla.due %}Due {{ case.sla.due }} · {{ case.sla.state }}{% else %}—{% endif %}</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Customer</h2></div>
+      <h3 class="customer-name">{{ case.customer_name }}</h3>
+      <p class="muted small">{{ case.customer_country }} · {{ case.customer_id }}</p>
+      <dl class="facility">
+        <div><dt>Facility limit</dt><dd>${{ facility.limit|money }}</dd></div>
+        <div><dt>Outstanding</dt><dd>${{ facility.outstanding|money }}</dd></div>
+        <div><dt>Margin of finance</dt><dd>{{ facility.margin }}</dd></div>
+        <div><dt>Max tenor</dt><dd>{{ facility.max_tenor }}</dd></div>
+        <div><dt>Currencies</dt><dd>{{ facility.currencies }}</dd></div>
+        <div><dt>Country risk</dt><dd>{{ case.customer_country }}</dd></div>
+      </dl>
+      {% if case.special_instructions %}
+        <div class="instructions">
+          <span>SPECIAL INSTRUCTIONS</span>
+          <ul>{% for i in case.special_instructions %}<li>{{ i }}</li>{% endfor %}</ul>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Approval trail</h2></div>
+      <div class="trail">
+        {% if 'COMPLIANCE_HOLD' in case.route %}
+          <span class="trail-step {% if case.status in ['PENDING_L1','PENDING_L2','PENDING_L3','APPROVED'] %}done{% elif case.status == 'COMPLIANCE_HOLD' %}current{% elif case.status == 'REJECTED' %}rejected{% else %}pending{% endif %}">Compliance</span>
+        {% endif %}
+        {% for lvl in case.levels %}
+          <span class="trail-step {% if lvl in done_levels %}done{% elif current_level == lvl %}current{% elif case.status == 'REJECTED' and lvl not in done_levels %}pending{% endif %}">{{ lvl }}</span>
+        {% endfor %}
+      </div>
+      {% if case.approvals %}
+        <ul class="approvals">
+          {% for a in case.approvals %}
+          <li>
+            <div><strong>{{ a.level }}</strong> <span class="chip {{ 'ok' if a.decision == 'APPROVED' else 'bad' }}">{{ a.decision }}</span></div>
+            <span class="approval-meta">{{ a.name }} · {{ a.time }}</span>
+            {% if a.comment %}<em>“{{ a.comment }}”</em>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">No approval decisions recorded.</p>
+      {% endif %}
+      {% if maker %}<p class="hint maker">Maker: <strong>{{ maker.name }}</strong> · cannot approve</p>{% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Status history</h2></div>
+      <ol class="timeline">
+        {% for t in case.timeline %}
+        <li>
+          <span class="t-time mono">{{ t.time }}</span>
+          <div>
+            <span class="status status-{{ t.status|lower|replace('_','-') }}">{{ t.status|replace('_',' ') }}</span>
+            <span class="t-note">{{ t.note }}</span>
+            <span class="t-actor">{{ t.actor }}</span>
+          </div>
+        </li>
+        {% else %}
+        <li class="hint">No status history.</li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <section class="panel meta-panel">
+      <div class="panel-head"><h2>Case file</h2></div>
+      <dl class="meta-list">
+        <div><dt>Application</dt><dd class="mono">{{ case.application_no }}</dd></div>
+        <div><dt>Folder</dt><dd class="mono">{{ case.folder }}</dd></div>
+        <div><dt>Documents</dt><dd>{{ case.documents|length }}</dd></div>
+        <div><dt>Fields</dt><dd>{{ case.extractions|length }}</dd></div>
+        <div><dt>Checks</dt><dd>{{ case.checks|length }}</dd></div>
+        <div><dt>Updated</dt><dd class="mono">{{ case.updated }}</dd></div>
+      </dl>
+      <a class="btn small wide" href="/results/{{ case.application_no }}.json">Download results JSON</a>
+    </section>
+  </aside>
+</div>
+{% endblock %}

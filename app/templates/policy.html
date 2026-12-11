@@ -1,0 +1,367 @@
+{% extends "base.html" %}
+{% block title %}Policy & rules · Kestrova Invoice Advance Desk{% endblock %}
+{% block topbar_kicker %}GOVERNANCE{% endblock %}
+{% block topbar_title %}Policy &amp; rules{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">REFERENCE DATA · LOADED AT RUNTIME</p>
+    <h1>The rulebook, in one place</h1>
+    <p class="lede">Customer limits, margins, FX, tolerances, risk weights, watchlist entries, benchmarks and the invoice registry are read from <code>case&amp;rule/reference_data/*.json</code>. The UI never hardcodes master data.</p>
+  </div>
+  <div class="hero-actions">
+    <div class="hero-note">
+      <span class="pulse"></span>
+      <div>
+        <strong>{{ rules|length }} checks · {{ matrix.tiers|length }} approval levels</strong>
+        <p>SLA {{ matrix.sla_hours_per_level }} hours per level · monetary date {{ fx.as_of }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<nav class="policy-nav" aria-label="Policy sections">
+  <a href="#rules">Rule catalogue</a>
+  <a href="#matrix">Approval matrix</a>
+  <a href="#product">Product policy</a>
+  <a href="#customers">Customers</a>
+  <a href="#country">Country risk</a>
+  <a href="#fx">FX</a>
+  <a href="#watchlist">Watchlist</a>
+  <a href="#benchmarks">Benchmarks</a>
+  <a href="#registry">Invoice registry</a>
+  <a href="#workflow">Statuses &amp; routes</a>
+  <a href="#users">Users</a>
+</nav>
+
+<section class="panel" id="rules">
+  <div class="panel-head">
+    <div>
+      <h2>Rule catalogue</h2>
+      <p class="muted">MUST rules fail the case or block submission; SHOULD rules add risk and may route to review.</p>
+    </div>
+    <span class="muted mono">{{ rules|length }} RULES</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table rules-table">
+      <thead><tr><th>Rule</th><th>Group</th><th>Check</th><th>Tier</th><th>Effect</th></tr></thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td><strong class="mono">{{ r.id }}</strong></td>
+          <td class="small muted">{{ r.group }}</td>
+          <td>{{ r.title }}</td>
+          <td><span class="chip {% if r.tier == 'MUST' %}must{% endif %}">{{ r.tier }}</span></td>
+          <td class="small muted">{{ r.effect }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" id="matrix">
+  <div class="panel-head">
+    <div>
+      <h2>Approval matrix &amp; risk weights</h2>
+      <p class="muted">Compliance acts before L1. The maker cannot approve. One person may approve only one level of the same case.</p>
+    </div>
+    <span class="muted mono">{{ matrix.sla_hours_per_level }}H SLA / LEVEL</span>
+  </div>
+
+  <div class="matrix-grid">
+    <div>
+      <h3 class="subhead">Approval tiers</h3>
+      <table class="table">
+        <thead><tr><th>Level</th><th>Role</th><th>Required when</th></tr></thead>
+        <tbody>
+          {% for t in matrix.tiers %}
+          <tr><td><strong class="mono">{{ t.level }}</strong></td><td class="mono small">{{ t.role }}</td><td class="small">{{ t.required_when }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3 class="subhead">Risk bands</h3>
+      <table class="table">
+        <thead><tr><th>Band</th><th class="num">Min</th><th class="num">Max</th></tr></thead>
+        <tbody>
+          {% for b in matrix.risk_bands %}
+          <tr><td><span class="pill risk-{{ b.band|lower }}">{{ b.band }}</span></td><td class="num mono">{{ b.min }}</td><td class="num mono">{{ b.max if b.max is not none else '∞' }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="matrix-grid">
+    <div>
+      <h3 class="subhead">Risk points</h3>
+      <table class="table">
+        <thead><tr><th>Trigger</th><th class="num">Points</th></tr></thead>
+        <tbody>
+          {% for k, v in matrix.risk_points.items() %}
+          <tr><td class="small mono">{{ k|replace('_',' ')|lower }}</td><td class="num mono">+{{ v }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3 class="subhead">Compliance &amp; rejection triggers</h3>
+      <div class="trigger-block">
+        <span class="chip warn">COMPLIANCE HOLD</span>
+        <ul class="doc-list">{% for x in matrix.compliance_hold_when %}<li>{{ x }}</li>{% endfor %}</ul>
+      </div>
+      <div class="trigger-block">
+        <span class="chip bad">AUTO REJECT</span>
+        <ul class="doc-list">{% for x in matrix.auto_reject_when %}<li>{{ x }}</li>{% endfor %}</ul>
+      </div>
+      <div class="trigger-block">
+        <span class="chip">SEGREGATION OF DUTIES</span>
+        <ul class="doc-list">{% for x in matrix.segregation_of_duties %}<li>{{ x }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="product">
+  <div class="panel-head">
+    <div>
+      <h2>Product policy</h2>
+      <p class="muted">{{ policy.product }} · facility currency {{ policy.facility_currency }}</p>
+    </div>
+    <span class="muted mono">PRODUCT_POLICY.JSON</span>
+  </div>
+  <div class="kv-grid">
+    <div><span>Max tenor</span><strong>{{ policy.max_tenor_days }} days</strong></div>
+    <div><span>Grace after terms</span><strong>{{ policy.grace_days_after_payment_terms }} days</strong></div>
+    <div><span>Max invoice age</span><strong>{{ policy.max_invoice_age_days }} days</strong></div>
+    <div><span>Minimum advance</span><strong>${{ policy.min_advance_usd|money }}</strong></div>
+  </div>
+  <div class="matrix-grid">
+    <div>
+      <h3 class="subhead">Required documents</h3>
+      <table class="table">
+        <thead><tr><th>Transaction</th><th>Documents</th></tr></thead>
+        <tbody>
+          {% for k, v in policy.required_documents.items() %}
+          <tr><td class="mono small">{{ k }}</td><td class="small">{{ v|join(', ')|replace('_',' ') }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="hint">Optional: {{ policy.optional_documents|join(' · ') }}</p>
+    </div>
+    <div>
+      <h3 class="subhead">Tolerances</h3>
+      <table class="table">
+        <thead><tr><th>Key</th><th class="num">Value</th></tr></thead>
+        <tbody>
+          {% for k, v in policy.tolerances.items() %}
+          <tr><td class="small mono">{{ k|replace('_',' ') }}</td><td class="num mono">{{ v }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="hint">{{ policy.name_normalisation }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="customers">
+  <div class="panel-head">
+    <div>
+      <h2>Customers &amp; facilities</h2>
+      <p class="muted">Approved counterparties, currency permissions, packing-list requirements and special instructions.</p>
+    </div>
+    <span class="muted mono">{{ customers|length }} CUSTOMERS</span>
+  </div>
+  <div class="customer-grid">
+    {% for c in customers %}
+    <article class="customer-card">
+      <div class="customer-card-head">
+        <div><h3>{{ c.name }}</h3><span class="mono">{{ c.customer_id }} · {{ c.country }}</span></div>
+        <span class="chip">{{ c.allowed_currencies|join(' / ') }}</span>
+      </div>
+      <dl class="mini-grid">
+        <div><dt>Limit</dt><dd>${{ c.limit_usd|money }}</dd></div>
+        <div><dt>Outstanding</dt><dd>${{ c.outstanding_usd|money }}</dd></div>
+        <div><dt>Margin</dt><dd>{{ (c.margin_of_financing * 100)|round|int }}%</dd></div>
+        <div><dt>Max tenor</dt><dd>{{ c.max_tenor_days or policy.max_tenor_days }}d</dd></div>
+      </dl>
+      <div class="counterparties">
+        <span>APPROVED COUNTERPARTIES</span>
+        <ul>{% for cp in c.approved_counterparties %}<li>{{ cp }}</li>{% endfor %}</ul>
+      </div>
+      {% if c.requires_packing_list %}<span class="chip warn">PACKING LIST REQUIRED</span>{% endif %}
+      {% if c.special_instructions %}
+      <div class="instructions">
+        <span>SPECIAL INSTRUCTIONS</span>
+        <ul>{% for i in c.special_instructions %}<li>{{ i }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="split-grid" id="country">
+  <div class="panel">
+    <div class="panel-head"><h2>Country risk</h2><span class="muted mono">{{ countries|length }} COUNTRIES</span></div>
+    <table class="table">
+      <thead><tr><th>Country</th><th>Code</th><th>Risk</th><th>Note</th></tr></thead>
+      <tbody>
+        {% for c in countries %}
+        <tr>
+          <td><strong>{{ c.country }}</strong></td>
+          <td class="mono small">{{ c.code }}</td>
+          <td><span class="pill risk-{{ c.risk|lower }}">{{ c.risk }}</span></td>
+          <td class="small muted">{{ c.note or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Ports</h2><span class="muted mono">{{ ports|length }} PORTS</span></div>
+    <table class="table">
+      <thead><tr><th>Port</th><th>Country</th></tr></thead>
+      <tbody>
+        {% for p in ports %}<tr><td>{{ p.port }}</td><td class="small muted">{{ p.country }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <div class="callout neutral">
+      <strong>Port risk follows country risk</strong>
+      <span>A HIGH-risk port or country places the case on COMPLIANCE_HOLD. A PROHIBITED country auto-rejects and cannot be waived.</span>
+    </div>
+  </div>
+</section>
+
+<section class="split-grid" id="fx">
+  <div class="panel">
+    <div class="panel-head"><h2>FX rates</h2><span class="muted mono">AS OF {{ fx.as_of }}</span></div>
+    <table class="table">
+      <thead><tr><th>Currency</th><th class="num">Rate to {{ fx.base }}</th></tr></thead>
+      <tbody>
+        {% for k, v in fx.rates_to_usd.items() %}
+        <tr><td class="mono">{{ k }}</td><td class="num mono">{{ v }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">Every conversion uses the fixed monetary-date rate. The engine converts each invoice before any eligible-value arithmetic.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Rounding &amp; precision</h2></div>
+    <ul class="doc-list">
+      <li>Intermediate amounts carry two decimals; production uses Decimal arithmetic.</li>
+      <li>The final advance is rounded down to the nearest 100 USD (WE-003).</li>
+      <li>Both the unrounded and rounded values appear in the results JSON.</li>
+      <li>The binding cap is recorded explicitly: requested, eligible × margin, or available limit.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="panel" id="watchlist">
+  <div class="panel-head">
+    <div>
+      <h2>Watchlist</h2>
+      <p class="muted">Screening normalises names and compares token-sort similarity. 0.85+ is a potential match; 0.95+ is strong.</p>
+    </div>
+    <span class="muted mono">{{ watchlist|length }} ENTRIES</span>
+  </div>
+  <table class="table">
+    <thead><tr><th>Entry</th><th>Name</th><th>Country</th><th>List</th></tr></thead>
+    <tbody>
+      {% for w in watchlist %}
+      <tr><td class="mono">{{ w.entry_id }}</td><td><strong>{{ w.name }}</strong></td><td class="small muted">{{ w.country }}</td><td class="small muted">{{ w.list }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="split-grid" id="benchmarks">
+  <div class="panel">
+    <div class="panel-head"><h2>Price benchmarks</h2><span class="muted mono">{{ benchmarks|length }} COMMODITIES</span></div>
+    <table class="table">
+      <thead><tr><th>Code</th><th>Commodity</th><th class="num">Benchmark</th><th>Unit</th></tr></thead>
+      <tbody>
+        {% for b in benchmarks %}
+        <tr><td class="mono small">{{ b.commodity_code }}</td><td class="small">{{ b.description }}</td><td class="num mono">${{ b.benchmark_usd|money }}</td><td class="small mono">{{ b.unit }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel" id="registry">
+    <div class="panel-head"><h2>Invoice registry</h2><span class="muted mono">{{ registry|length }} FINANCED</span></div>
+    <table class="table">
+      <thead><tr><th>Invoice</th><th>Customer</th><th class="num">Amount</th><th>Case</th></tr></thead>
+      <tbody>
+        {% for r in registry %}
+        <tr>
+          <td><strong class="mono small">{{ r.invoice_no }}</strong><span class="sub">{{ r.invoice_date }}</span></td>
+          <td class="small muted">{{ r.customer_id }} · {{ r.seller }}</td>
+          <td class="num mono">{{ r.currency }} {{ r.amount|money }}</td>
+          <td class="mono small">{{ r.financed_in_case }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" id="workflow">
+  <div class="panel-head">
+    <div>
+      <h2>Statuses &amp; routes</h2>
+      <p class="muted">The route is the recommended approval path. The status is the live workflow position.</p>
+    </div>
+    <span class="muted mono">{{ statuses|length }} STATES · {{ routes|length }} ROUTES</span>
+  </div>
+  <div class="matrix-grid">
+    <div>
+      <h3 class="subhead">Status machine</h3>
+      <table class="table">
+        <thead><tr><th>Status</th><th>Meaning</th><th>Next actor</th><th>Allowed next</th></tr></thead>
+        <tbody>
+          {% for s in statuses %}
+          <tr>
+            <td><span class="status status-{{ s.status|lower|replace(' / ','-')|replace('_','-') }}">{{ s.status }}</span></td>
+            <td class="small muted">{{ s.meaning }}</td>
+            <td class="small">{{ s.next_actor }}</td>
+            <td class="small muted">{{ s.next }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3 class="subhead">Routes</h3>
+      <table class="table">
+        <thead><tr><th>Route</th><th>Meaning</th><th>Tier</th></tr></thead>
+        <tbody>
+          {% for r in routes %}
+          <tr><td class="mono small">{{ r.route }}</td><td class="small muted">{{ r.meaning }}</td><td><span class="chip {% if r.tier == 'MUST' %}must{% endif %}">{{ r.tier }}</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="users">
+  <div class="panel-head">
+    <div>
+      <h2>Users &amp; roles</h2>
+      <p class="muted">Seeded from users.json. The acting-as switcher demonstrates maker-checker visibility without real authentication.</p>
+    </div>
+    <span class="muted mono">{{ ref_users|length }} USERS</span>
+  </div>
+  <table class="table">
+    <thead><tr><th>User</th><th>ID</th><th>Roles</th></tr></thead>
+    <tbody>
+      {% for u in ref_users %}
+      <tr><td><strong>{{ u.name }}</strong></td><td class="mono small">{{ u.user_id }}</td><td>{% for r in u.roles %}<span class="chip">{{ r|replace('_',' ') }}</span> {% endfor %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

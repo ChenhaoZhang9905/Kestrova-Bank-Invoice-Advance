@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Results JSON · Kestrova Invoice Advance Desk{% endblock %}
+{% block topbar_kicker %}OUTPUTS{% endblock %}
+{% block topbar_title %}Results JSON{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">MACHINE-READABLE OUTPUT · FR-UI-01</p>
+    <h1>Results, one file per application</h1>
+    <p class="lede">Every case emits the FRS-required result object: route, advance, binding cap, eligible value, tenor, maturity, risk, levels and flags. The same payload is available inline and as a downloadable JSON file.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn primary" href="/results.zip">Download all results (.zip)</a>
+    <a class="btn" href="/results/{{ selected.application_no }}.json">Download selected</a>
+  </div>
+</section>
+
+<div class="results-grid">
+  <section class="panel results-list">
+    <div class="panel-head">
+      <div>
+        <h2>Applications</h2>
+        <p class="muted">{{ file_count }} result files</p>
+      </div>
+    </div>
+    <ul class="result-cases">
+      {% for c in cases %}
+      <li class="{% if c.application_no == selected.application_no %}active{% endif %}">
+        <a href="/results?case_no={{ c.application_no }}">
+          <div class="result-case-top">
+            <strong class="mono">{{ c.application_no }}</strong>
+            <span class="status status-{{ c.status|lower|replace('_','-') }}">{{ c.status|replace('_',' ') }}</span>
+          </div>
+          <span class="result-customer">{{ c.customer_name }}</span>
+          <div class="result-case-foot">
+            <span class="route-cell">{{ c.route }}</span>
+            <span class="mono">${{ c.advance|money }}</span>
+          </div>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <div class="results-main">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>{{ selected.application_no }}.json</h2>
+          <p class="muted">{{ selected.customer_name }} · {{ selected.status|replace('_',' ') }} · generated from the case file</p>
+        </div>
+        <div class="row-actions">
+          <a class="btn small" href="/case/{{ selected.application_no }}">Open case</a>
+          <a class="btn small primary" href="/results/{{ selected.application_no }}.json">Download</a>
+        </div>
+      </div>
+      <pre class="json-view tall">{{ json_text }}</pre>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Required output fields</h2>
+          <p class="muted">Minimum contract from the FRS. This prototype also emits <code>case_status</code> for live workflow visibility.</p>
+        </div>
+        <span class="muted mono">SCHEMA</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table schema">
+          <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">application_no</td><td class="mono small">string</td><td>Identity printed on the application form.</td></tr>
+            <tr><td class="mono">case_status</td><td class="mono small">string</td><td>Live workflow status (extra field).</td></tr>
+            <tr><td class="mono">route</td><td class="mono small">string</td><td><code>L1</code>, <code>L1 -> L2</code>, <code>COMPLIANCE_HOLD -> ...</code>, <code>DOCS_REQUESTED</code>, reject recommendation.</td></tr>
+            <tr><td class="mono">advance_usd</td><td class="mono small">number</td><td>Final advance after rounding down to the nearest 100.</td></tr>
+            <tr><td class="mono">advance_before_rounding_usd</td><td class="mono small">number</td><td>Unrounded value before the rounding rule.</td></tr>
+            <tr><td class="mono">binding_cap</td><td class="mono small">string</td><td>Which cap bound the advance: requested, eligible × margin, or available limit.</td></tr>
+            <tr><td class="mono">eligible_value_usd</td><td class="mono small">number</td><td>Sum of per-invoice eligible values in USD.</td></tr>
+            <tr><td class="mono">tenor_days</td><td class="mono small">number / null</td><td>Approved tenor; null when no eligible invoices.</td></tr>
+            <tr><td class="mono">maturity_date</td><td class="mono small">date / null</td><td>Maturity from the application/shipment date basis.</td></tr>
+            <tr><td class="mono">risk_score</td><td class="mono small">integer</td><td>Sum of rule points after all exclusions.</td></tr>
+            <tr><td class="mono">risk_band</td><td class="mono small">string</td><td>LOW / MEDIUM / HIGH.</td></tr>
+            <tr><td class="mono">levels</td><td class="mono small">array</td><td>Required approval levels in order.</td></tr>
+            <tr><td class="mono">flags</td><td class="mono small">array</td><td>Rule id, severity and points for every raised flag.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

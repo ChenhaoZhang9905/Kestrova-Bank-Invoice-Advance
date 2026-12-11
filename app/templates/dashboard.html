@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Case desk · Kestrova Invoice Advance Desk{% endblock %}
+{% block topbar_title %}Case desk{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">OPERATIONS · CASE MANAGEMENT</p>
+    <h1>Every application, one desk</h1>
+    <p class="lede">Agents classify documents, extract evidence and prepare a recommendation. FX, eligible value, caps, tenor, utilisation and risk are calculated by deterministic code — never by the model.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn primary" href="/intake">Scan case folder</a>
+    <a class="btn" href="/intake">Upload documents</a>
+    <div class="hero-note">
+      <span class="pulse"></span>
+      <div>
+        <strong>{{ stats.open }} cases in flight</strong>
+        <p>{% if user.roles[0] == 'OPS_OFFICER' %}Your queue holds {{ my_count }} case(s) needing officer review.{% elif my_count %}{{ my_count }} case(s) are waiting on your role.{% else %}Switch the acting user to exercise maker–checker controls.{% endif %}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stat-grid six">
+  <div class="stat">
+    <span class="stat-label">Open cases</span>
+    <strong class="stat-value">{{ stats.open }}</strong>
+    <span class="stat-foot">of {{ all_count }} applications</span>
+  </div>
+  <div class="stat amber">
+    <span class="stat-label">Needs review</span>
+    <strong class="stat-value">{{ stats.review }}</strong>
+    <span class="stat-foot">officer action required</span>
+  </div>
+  <div class="stat blue">
+    <span class="stat-label">Pending approval</span>
+    <strong class="stat-value">{{ stats.pending }}</strong>
+    <span class="stat-foot">in maker–checker queue</span>
+  </div>
+  <div class="stat purple">
+    <span class="stat-label">Compliance holds</span>
+    <strong class="stat-value">{{ stats.holds }}</strong>
+    <span class="stat-foot">clearance before L1</span>
+  </div>
+  <div class="stat slate">
+    <span class="stat-label">Docs requested</span>
+    <strong class="stat-value">{{ stats.docs }}</strong>
+    <span class="stat-foot">awaiting intake re-run</span>
+  </div>
+  <div class="stat navy">
+    <span class="stat-label">Recommended advance</span>
+    <strong class="stat-value small">${{ stats.pipeline|money }}</strong>
+    <span class="stat-foot">all live recommendations</span>
+  </div>
+</section>
+
+<section class="panel queue-panel">
+  <div class="panel-head queue-head">
+    <div>
+      <h2>Case queue</h2>
+      <p class="muted">Every threshold, exclusion and route is traceable to the rule that produced it.</p>
+    </div>
+    <span class="muted mono">{{ cases|length }} OF {{ all_count }} CASES</span>
+  </div>
+
+  <div class="queue-toolbar">
+    <div class="filter-tabs">
+      {% for t in tabs %}
+      <a class="filter-tab {% if t.active %}active{% endif %}" href="{{ t.url }}">{{ t.label }} <span>{{ t.count }}</span></a>
+      {% endfor %}
+    </div>
+    <div class="queue-tools">
+      <form class="search-inline" method="get" action="/">
+        {% if view != 'all' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+        {% if mine %}<input type="hidden" name="mine" value="1">{% endif %}
+        <input name="q" value="{{ q }}" placeholder="Search this queue">
+        <button class="btn small" type="submit">Search</button>
+      </form>
+      {% if mine %}
+      <a class="btn small primary" href="/?{% if view != 'all' %}view={{ view }}&amp;{% endif %}{% if q %}q={{ q|urlencode }}{% endif %}">My work · on</a>
+      {% else %}
+      <a class="btn small" href="/?mine=1{% if view != 'all' %}&amp;view={{ view }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">My work</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table queue">
+      <thead>
+        <tr>
+          <th>Application</th>
+          <th>Applicant</th>
+          <th>Recommended route</th>
+          <th class="num">Advance</th>
+          <th>Risk</th>
+          <th>Status</th>
+          <th>Owner</th>
+          <th>SLA</th>
+          <th>Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cases %}
+        <tr class="clickable {% if c.actionable %}actionable{% endif %}" onclick="location.href='/case/{{ c.application_no }}'">
+          <td>
+            <a class="app-link" href="/case/{{ c.application_no }}">{{ c.application_no }}</a>
+            <span class="folder">{{ c.folder }} · {{ c.customer_id }}</span>
+          </td>
+          <td>
+            <strong>{{ c.customer_name }}</strong>
+            <span class="sub">{{ c.transaction_type|replace('_',' ')|title }} · {{ c.customer_country }}</span>
+          </td>
+          <td class="route-cell">{{ c.route }}</td>
+          <td class="num mono">${{ c.advance|money }}</td>
+          <td><span class="pill risk-{{ c.risk_band|lower }}">{{ c.risk_band }} · {{ c.risk_score }}</span></td>
+          <td>
+            <span class="status status-{{ c.status|lower|replace('_','-') }}">{{ c.status|replace('_',' ') }}</span>
+            {% if c.actionable %}<span class="action-dot" title="Waiting on your role">YOUR ACTION</span>{% endif %}
+          </td>
+          <td class="small">{{ c.owner_name }}</td>
+          <td class="small">
+            {% if c.sla and c.sla.due %}
+              <span class="mono">Due {{ c.sla.due }}</span>
+              <span class="sub">{{ c.sla.state }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="mono small muted">{{ c.updated }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if not cases %}
+    <div class="empty">
+      No cases match this filter.{% if mine %} Switch off “My work” to see the full desk.{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="split-grid">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Needs attention</h2>
+        <p class="muted">Critical flags, unacknowledged majors and compliance holds, highest severity first.</p>
+      </div>
+      <a class="text-link" href="/?view=review">Review queue →</a>
+    </div>
+    <ul class="attention-list">
+      {% for a in attention %}
+      <li class="attention-item {{ a.severity }}">
+        <a href="/case/{{ a.case.application_no }}">
+          <span class="attention-mark"></span>
+          <div>
+            <strong>{{ a.case.application_no }} · {{ a.label }}</strong>
+            <span>{{ a.case.customer_name }} — {{ a.detail }}</span>
+          </div>
+          <span class="status status-{{ a.case.status|lower|replace('_','-') }}">{{ a.case.status|replace('_',' ') }}</span>
+        </a>
+      </li>
+      {% endfor %}
+      {% if not attention %}<li class="empty">Nothing blocked. The desk is clear.</li>{% endif %}
+    </ul>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Recent intake</h2>
+        <p class="muted">Folder scans are identified by the application number printed on the form.</p>
+      </div>
+      <a class="text-link" href="/intake">Open intake →</a>
+    </div>
+    <ul class="scan-list">
+      {% for s in recent_scans %}
+      <li>
+        <span class="scan-time mono">{{ s.time }}</span>
+        <div>
+          <strong class="mono">{{ s.folder }}</strong>
+          <span>{{ s.folders }} folders · {{ s.files }} files · {{ s.actor }}</span>
+        </div>
+        <span class="chip {% if s.state == 'COMPLETE' %}ok{% elif s.state == 'WARNING' %}warn{% endif %}">{{ s.state }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="pulse-grid">
+      <div><span>FOLDERS READY</span><strong>{{ pulse.folders_ready }} / {{ pulse.folders_total }}</strong></div>
+      <div><span>DOCUMENTS</span><strong>{{ pulse.documents }}</strong></div>
+      <div><span>MISSING SETS</span><strong>{{ pulse.missing_sets }}</strong></div>
+    </div>
+    <div class="intake-strip">
+      <div><span class="strip-label">DROP ZONE</span><strong>Application + invoice + PO + transport</strong></div>
+      <a class="btn small" href="/intake">Add documents</a>
+    </div>
+  </div>
+</section>
+
+<section class="flow">
+  <div class="flow-step"><span>01</span><strong>Classify &amp; extract</strong><p>Every file is typed by content, with page, source evidence and confidence.</p></div>
+  <div class="flow-step"><span>02</span><strong>Verify &amp; calculate</strong><p>C01, T01–T12, D01, D02, P01, S01, L01; eligible value, caps, tenor, utilisation, risk.</p></div>
+  <div class="flow-step"><span>03</span><strong>Recommend &amp; decide</strong><p>Officer acknowledges MAJORs and submits; approvers act at L1 / L2 / L3.</p></div>
+</section>
+{% endblock %}

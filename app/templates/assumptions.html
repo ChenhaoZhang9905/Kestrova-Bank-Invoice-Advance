@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Assumptions · Kestrova Invoice Advance Desk{% endblock %}
+{% block topbar_kicker %}GOVERNANCE{% endblock %}
+{% block topbar_title %}Assumptions{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">INTERPRETATION RECORD · FRS v1.4</p>
+    <h1>Every judgement, written down</h1>
+    <p class="lede">Where the FRS prose and a worked example disagree, the worked example is treated as the acceptance target because section 10 makes WE-001 and WE-002 normative. Each decision is recorded here.</p>
+  </div>
+  <div class="hero-actions">
+    <div class="hero-note">
+      <span class="pulse"></span>
+      <div>
+        <strong>Engine-ready decisions</strong>
+        <p>These assumptions define the behaviour the deterministic engine will implement next.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<article class="doc-panel">
+  {{ body_html|safe }}
+</article>
+{% endblock %}

@@ -1,0 +1,2312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Advance Desk · Kestrova Bank</title>
+<style>
+/* ============================================================
+   Invoice Advance Desk — console styling
+   ============================================================ */
+:root {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --ink: #14181f;
+  --ink-2: #58616e;
+  --ink-3: #8b94a1;
+  --line: #e2e6ec;
+  --line-2: #eef1f5;
+  --accent: #1d4f8c;
+  --accent-bg: #eaf0f8;
+  --ok: #1a6f45;
+  --ok-bg: #e7f4ec;
+  --warn: #9a6400;
+  --warn-bg: #fbf1de;
+  --bad: #a8271f;
+  --bad-bg: #fbeceb;
+  --neutral: #5d6673;
+  --neutral-bg: #f0f2f6;
+  --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --r-sm: 6px;
+  --r-md: 9px;
+  --r-lg: 12px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+button { font-family: inherit; font-size: 13px; cursor: pointer; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  flex: 0 0 auto;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  z-index: 20;
+}
+.brand { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.brand-mark {
+  width: 24px; height: 24px; border-radius: 5px;
+  background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  flex: 0 0 auto;
+}
+.brand-name { font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+.brand-sub { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+.topbar-spacer { flex: 1; }
+.topbar-meta {
+  font-size: 11.5px; color: var(--ink-3);
+  display: flex; align-items: center; gap: 6px;
+  white-space: nowrap;
+}
+.topbar-meta b { font-weight: 500; color: var(--ink-2); font-family: var(--mono); }
+
+.role-switch { display: flex; align-items: center; gap: 8px; }
+.role-switch label { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+select, input[type="text"], textarea {
+  font-family: inherit; font-size: 12.5px;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 5px 8px; outline: none;
+}
+select:focus, input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+textarea { resize: vertical; min-height: 62px; width: 100%; }
+
+/* ---------- shell ---------- */
+.shell {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 262px minmax(0, 1fr) 306px;
+  min-height: 0;
+}
+.queue, .rail { background: var(--panel); overflow-y: auto; }
+.queue { border-right: 1px solid var(--line); }
+.rail { border-left: 1px solid var(--line); }
+
+.rail-head, .queue-head {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--panel);
+  padding: 13px 16px 9px;
+  font-size: 11px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink-3);
+  border-bottom: 1px solid var(--line-2);
+}
+
+/* ---------- queue ---------- */
+.qitem {
+  padding: 11px 16px 12px;
+  border-bottom: 1px solid var(--line-2);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .1s;
+}
+.qitem:hover { background: #fafbfc; }
+.qitem.active { background: var(--accent-bg); border-left-color: var(--accent); }
+.qitem-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qitem-no { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); letter-spacing: -.01em; }
+.qitem-name { font-size: 12.5px; margin-top: 3px; color: var(--ink); font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qitem-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
+.qitem-amt { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.qitem-amt span { color: var(--ink-3); font-size: 10.5px; }
+
+/* ---------- chips ---------- */
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .02em;
+  padding: 2px 6px; border-radius: 4px;
+  white-space: nowrap; line-height: 1.5;
+}
+.chip.ok { background: var(--ok-bg); color: var(--ok); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.bad { background: var(--bad-bg); color: var(--bad); }
+.chip.info { background: var(--accent-bg); color: var(--accent); }
+.chip.mute { background: var(--neutral-bg); color: var(--neutral); }
+.chip.ghost { background: transparent; color: var(--ink-3); border: 1px solid var(--line); }
+
+/* ---------- stage ---------- */
+.stage { overflow-y: auto; padding: 20px 24px 96px; min-width: 0; }
+
+.case-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.case-title { min-width: 0; flex: 1; }
+.case-kicker { font-size: 11.5px; color: var(--ink-3); margin-bottom: 3px; font-family: var(--mono); }
+.case-title h1 { font-size: 19px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.015em; }
+.case-title p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.case-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- cards ---------- */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 13px 15px 14px;
+  min-width: 0;
+}
+.card.wide { grid-column: 1 / -1; }
+.card-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.card-num {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-3);
+  width: 15px; flex: 0 0 auto;
+}
+.card-title { font-size: 12.5px; font-weight: 600; letter-spacing: -.005em; }
+.card-hint { font-size: 11px; color: var(--ink-3); margin-left: auto; font-weight: 400; }
+.card-note {
+  margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line-2);
+  font-size: 11px; color: var(--ink-3); line-height: 1.55;
+}
+
+/* ---------- tables ---------- */
+table.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.tbl th {
+  text-align: left; font-weight: 500; font-size: 10.5px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3);
+  padding: 0 8px 5px 0; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+table.tbl td {
+  padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line-2);
+  vertical-align: top;
+}
+table.tbl tr:last-child td { border-bottom: 0; }
+table.tbl td.num, table.tbl th.num { text-align: right; font-family: var(--mono); padding-right: 0; white-space: nowrap; }
+table.tbl td.tight { white-space: nowrap; }
+table.tbl td .mono { white-space: nowrap; }
+.doc-block .tbl td { word-break: break-word; }
+
+/* ---------- field extraction ---------- */
+.doc-block { border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: 8px; overflow: hidden; }
+.doc-block:last-child { margin-bottom: 0; }
+.doc-block > summary {
+  list-style: none; cursor: pointer;
+  padding: 8px 11px; display: flex; align-items: center; gap: 8px;
+  background: #fafbfc; font-size: 12px;
+}
+.doc-block > summary::-webkit-details-marker { display: none; }
+.doc-block[open] > summary { border-bottom: 1px solid var(--line); }
+.doc-file { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+.doc-type { font-size: 10.5px; font-weight: 600; letter-spacing: .03em; color: var(--ink-2); }
+.doc-body { padding: 6px 11px 9px; }
+
+.conf { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+.conf-bar { width: 26px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.conf-bar i { display: block; height: 100%; background: var(--ok); }
+.conf.mid .conf-bar i { background: var(--warn); }
+.conf.low .conf-bar i { background: var(--bad); }
+.conf.low { color: var(--bad); }
+.conf.mid { color: var(--warn); }
+
+tr.lowconf td { background: var(--warn-bg); }
+tr.corrected td { background: var(--accent-bg); }
+.orig { text-decoration: line-through; color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
+.src { color: var(--ink-3); font-size: 11px; }
+
+/* ---------- flags ---------- */
+.flag {
+  display: flex; gap: 9px; padding: 8px 0;
+  border-bottom: 1px solid var(--line-2); align-items: flex-start;
+}
+.flag:last-child { border-bottom: 0; }
+.flag-main { flex: 1; min-width: 0; }
+.flag-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.rule { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--ink); }
+.flag-msg { font-size: 12px; margin-top: 2px; }
+.flag-ev { font-size: 11px; color: var(--ink-3); margin-top: 2px; word-break: break-word; }
+.flag-pts { font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+.acked { font-size: 11px; color: var(--ok); margin-top: 3px; }
+
+/* ---------- metrics ---------- */
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.metric { background: var(--neutral-bg); border-radius: var(--r-md); padding: 9px 11px; min-width: 0; }
+.metric-k { font-size: 10.5px; color: var(--ink-2); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.metric-v { font-family: var(--mono); font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+.metric-v small { font-size: 10.5px; font-weight: 400; color: var(--ink-3); letter-spacing: 0; }
+.metric-sub { font-size: 10.5px; color: var(--ink-3); margin-top: 1px; }
+
+.trace {
+  margin-top: 10px; padding: 9px 11px;
+  background: #fafbfc; border: 1px solid var(--line-2); border-radius: var(--r-sm);
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.75; color: var(--ink-2);
+  word-break: break-word;
+}
+.trace b { color: var(--ink); font-weight: 600; }
+.trace .hl { background: var(--accent-bg); color: var(--accent); padding: 0 3px; border-radius: 3px; }
+
+/* ---------- risk ---------- */
+.risk-row { display: flex; align-items: center; gap: 14px; }
+.risk-score {
+  font-family: var(--mono); font-size: 30px; font-weight: 600; letter-spacing: -.03em;
+  line-height: 1; min-width: 54px;
+}
+.risk-meta { flex: 1; min-width: 0; }
+.risk-band { font-size: 12px; font-weight: 600; }
+.risk-scale { display: flex; gap: 3px; margin-top: 6px; }
+.risk-scale i { height: 4px; flex: 1; border-radius: 2px; background: var(--line); }
+.risk-scale i.on-low { background: var(--ok); }
+.risk-scale i.on-med { background: var(--warn); }
+.risk-scale i.on-high { background: var(--bad); }
+.risk-parts { margin-top: 9px; }
+.risk-part { display: flex; justify-content: space-between; font-size: 11.5px; padding: 2px 0; }
+.risk-part span:last-child { font-family: var(--mono); color: var(--ink-2); }
+
+/* ---------- route ---------- */
+.route-big { font-family: var(--mono); font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.route-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.route-note { font-size: 11.5px; color: var(--ink-2); }
+.kv { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--line-2); }
+.kv:last-child { border-bottom: 0; }
+.kv span:first-child { color: var(--ink-2); }
+.kv span:last-child { font-family: var(--mono); text-align: right; }
+
+/* ---------- action bar ---------- */
+.actions {
+  position: sticky; bottom: -1px; z-index: 10;
+  margin: 16px -24px -96px;
+  padding: 12px 24px;
+  background: rgba(255,255,255,.94);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.actions-role { font-size: 11.5px; color: var(--ink-3); margin-right: 4px; }
+.actions-spacer { flex: 1; }
+.btn {
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  padding: 6px 13px; border-radius: var(--r-sm); font-weight: 500;
+  transition: background .1s, border-color .1s;
+}
+.btn:hover:not(:disabled) { background: #f7f8fa; border-color: #d3d9e2; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #17416f; border-color: #17416f; }
+.btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn.ok:hover:not(:disabled) { background: #145a38; }
+.btn.bad { background: var(--panel); border-color: #e0b4b0; color: var(--bad); }
+.btn.bad:hover:not(:disabled) { background: var(--bad-bg); }
+.btn.sm { padding: 3px 9px; font-size: 11.5px; }
+
+.blockers { font-size: 11.5px; color: var(--ink-3); width: 100%; }
+.blockers b { color: var(--bad); font-weight: 500; }
+
+/* ---------- audit rail ---------- */
+.audit-item { padding: 9px 16px; border-bottom: 1px solid var(--line-2); }
+.audit-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.audit-act { font-size: 12px; font-weight: 500; }
+.audit-time { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+.audit-who { font-size: 11px; color: var(--ink-2); margin-top: 1px; }
+.audit-cmt { font-size: 11px; color: var(--ink-2); margin-top: 3px; padding-left: 8px; border-left: 2px solid var(--line); }
+.audit-empty { padding: 18px 16px; font-size: 11.5px; color: var(--ink-3); }
+
+/* ---------- modal ---------- */
+.modal-back {
+  position: fixed; inset: 0; background: rgba(18,22,28,.38);
+  display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 100;
+}
+.modal {
+  background: var(--panel); border-radius: var(--r-lg);
+  width: 100%; max-width: 480px; padding: 18px 20px 16px;
+  box-shadow: 0 18px 48px rgba(15,20,28,.18);
+  max-height: 88vh; overflow-y: auto;
+}
+.modal h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.modal-sub { font-size: 12px; color: var(--ink-2); margin: 0 0 14px; }
+.modal-row { margin-bottom: 12px; }
+.modal-row label { display: block; font-size: 11.5px; color: var(--ink-2); margin-bottom: 4px; }
+.modal-row .hint { font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.orig-box {
+  background: var(--neutral-bg); border-radius: var(--r-sm); padding: 8px 10px;
+  font-family: var(--mono); font-size: 12px; margin-bottom: 12px; color: var(--ink-2);
+}
+.orig-box b { color: var(--ink); font-weight: 600; }
+
+/* ---------- assumptions ---------- */
+.assump { font-size: 11.5px; line-height: 1.65; }
+.assump-item { padding: 7px 0; border-bottom: 1px solid var(--line-2); }
+.assump-item:last-child { border-bottom: 0; }
+.assump-id { font-family: var(--mono); font-size: 10.5px; color: var(--accent); font-weight: 600; }
+.assump-item p { margin: 2px 0 0; color: var(--ink-2); }
+
+/* ---------- misc ---------- */
+.mono { font-family: var(--mono); }
+.muted { color: var(--ink-3); }
+.nowrap { white-space: nowrap; }
+.empty { font-size: 12px; color: var(--ink-3); padding: 6px 0; }
+.tag { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+
+@media (max-width: 1240px) {
+  .shell { grid-template-columns: 236px minmax(0, 1fr); }
+  .rail { display: none; }
+}
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .queue { display: none; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage { padding: 16px 14px 96px; }
+  .actions { margin: 16px -14px -96px; padding: 12px 14px; }
+}
+
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">KB</div>
+    <div>
+      <div class="brand-name">Invoice Advance Desk</div>
+      <div class="brand-sub">Kestrova Bank · 代理人辅助贸易融资台原型</div>
+    </div>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-meta">事件“今天” <b>2026-11-20</b> · 仅用于汇率与 SLA</div>
+  <div class="role-switch">
+    <label for="roleSelect">操作人</label>
+    <select id="roleSelect"></select>
+  </div>
+  <button class="btn" id="resetBtn">重置演示</button>
+</header>
+
+<div class="shell">
+  <aside class="queue">
+    <div class="queue-head">案件队列</div>
+    <div id="queueList"></div>
+  </aside>
+  <main class="stage" id="stage"></main>
+  <aside class="rail">
+    <div class="rail-head">审计轨迹</div>
+    <div id="auditList"></div>
+  </aside>
+</div>
+
+<script>
+/* ============================================================
+   Kestrova Bank · Invoice Advance Desk
+   Deterministic rule engine — mirrors FRS-IA-HACK-001 v1.4
+   All maths in code. No LLM. (FR-GR-07)
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  /* ---------- 1. Reference data (loaded from reference_data/*.json) ---------- */
+  const REF = {
+    customers: [
+      { customer_id: 'CUST-1001', name: 'Sunfield Agro Supplies Ltd', aliases: ['Sunfield Agro Supplies Limited', 'Sunfield Agro'], country: 'Aldoria', limit_usd: 500000, outstanding_usd: 120000, margin_of_financing: 0.8, allowed_currencies: ['USD', 'EUR'], max_tenor_days: 120, approved_counterparties: ['Greenleaf Fertilisers Co.', 'Tidewater Grain Traders Ltd'], requires_packing_list: false, special_instructions: ['Agricultural inputs and grain only'] },
+      { customer_id: 'CUST-1002', name: 'Bluecrest Marine Parts Co.', aliases: ['Bluecrest Marine Parts Company', 'Bluecrest Marine'], country: 'Aldoria', limit_usd: 1000000, outstanding_usd: 650000, margin_of_financing: 0.75, allowed_currencies: ['USD'], max_tenor_days: null, approved_counterparties: ['Halvorsen Engine Works Ltd'], requires_packing_list: true, special_instructions: ['Packing list is mandatory for every shipment', 'Marine engine parts only'] },
+      { customer_id: 'CUST-1003', name: 'Northgate Textiles Ltd', aliases: ['Northgate Textiles Limited'], country: 'Aldoria', limit_usd: 300000, outstanding_usd: 40000, margin_of_financing: 0.85, allowed_currencies: ['USD', 'EUR'], max_tenor_days: null, approved_counterparties: ['Marlowe Apparel Co.', 'Riverside Garments Ltd'], requires_packing_list: false, special_instructions: [] },
+      { customer_id: 'CUST-1004', name: 'Pinecrest Electronics Ltd', aliases: ['Pinecrest Electronics Limited'], country: 'Aldoria', limit_usd: 250000, outstanding_usd: 20000, margin_of_financing: 0.8, allowed_currencies: ['USD'], max_tenor_days: 90, approved_counterparties: ['Zentra Circuit Works Ltd'], requires_packing_list: false, special_instructions: [] }
+    ],
+    policy: {
+      facility_currency: 'USD',
+      max_tenor_days: 180,
+      grace_days_after_payment_terms: 30,
+      max_invoice_age_days: 90,
+      min_advance_usd: 10000,
+      required_documents: {
+        IMPORT_PURCHASE: ['APPLICATION', 'INVOICE', 'PURCHASE_ORDER', 'TRANSPORT_DOCUMENT'],
+        EXPORT_SALE: ['APPLICATION', 'INVOICE', 'TRANSPORT_DOCUMENT']
+      },
+      tolerances: {
+        name_match_pass: 0.9, name_match_review: 0.8, amount_abs_usd: 1.0,
+        quantity_pct: 0.02, weight_pct: 0.02, po_overrun_pct: 0.02,
+        price_deviation_warn: 0.3, price_deviation_high: 0.5,
+        screening_potential_match: 0.85, screening_strong_match: 0.95,
+        near_duplicate_amount_pct: 0.005, near_duplicate_days: 7,
+        extraction_confidence_min: 0.8
+      }
+    },
+    matrix: {
+      risk_points: { MAJOR_flag_default: 10, MINOR_flag: 0, counterparty_not_in_approved_list: 15, country_MEDIUM: 10, country_HIGH: 30, price_deviation_30_to_50_pct: 15, price_deviation_over_50_pct: 30, exact_duplicate_invoice: 40, near_duplicate_invoice: 20, utilisation_after_advance_over_90_pct: 10 },
+      risk_bands: [{ band: 'LOW', min: 0, max: 19 }, { band: 'MEDIUM', min: 20, max: 44 }, { band: 'HIGH', min: 45, max: null }],
+      tiers: [{ level: 'L1', role: 'TEAM_LEAD' }, { level: 'L2', role: 'OPS_MANAGER' }, { level: 'L3', role: 'CREDIT_MANAGER' }]
+    },
+    fx: { as_of: '2026-11-20', base: 'USD', rates_to_usd: { USD: 1.0, EUR: 1.08, GBP: 1.27 } },
+    benchmarks: [
+      { commodity_code: 'FERT-UREA', description: 'Urea fertiliser (granular)', unit: 'MT', benchmark_usd: 420.0, keywords: ['urea', 'fertiliser', 'fertilizer', 'granular urea'] },
+      { commodity_code: 'GRAIN-WHEAT', description: 'Milling wheat', unit: 'MT', benchmark_usd: 280.0, keywords: ['wheat', 'milling wheat', 'grain'] },
+      { commodity_code: 'MARINE-PUMP', description: 'Marine centrifugal pump', unit: 'UNIT', benchmark_usd: 1850.0, keywords: ['marine pump', 'centrifugal pump', 'bilge pump'] },
+      { commodity_code: 'COTTON-YARN', description: 'Cotton yarn', unit: 'KG', benchmark_usd: 3.2, keywords: ['cotton yarn', 'combed yarn', 'ring-spun'] },
+      { commodity_code: 'ELEC-PCB', description: 'Printed circuit board assembly', unit: 'UNIT', benchmark_usd: 12.5, keywords: ['pcb', 'printed circuit', 'circuit board'] }
+    ],
+    watchlist: [
+      { entry_id: 'WL-001', name: 'OSTRANA MARINE TRADING LLC', country: 'Veldra' },
+      { entry_id: 'WL-002', name: 'VELDRAN SHIPPING GROUP', country: 'Veldra' },
+      { entry_id: 'WL-003', name: 'KARSK HOLDINGS LTD', country: 'Zorvath' },
+      { entry_id: 'WL-004', name: 'BLACKTIDE COMMODITIES SA', country: 'Cassmere' }
+    ],
+    countryRisk: {
+      countries: [
+        { country: 'Aldoria', risk: 'LOW' }, { country: 'Brevonia', risk: 'LOW' },
+        { country: 'Cassmere', risk: 'MEDIUM' }, { country: 'Veldra', risk: 'HIGH' },
+        { country: 'Zorvath', risk: 'PROHIBITED' }
+      ],
+      ports: [
+        { port: 'Port Aldor', country: 'Aldoria' }, { port: 'Brevon Harbour', country: 'Brevonia' },
+        { port: 'Cassport', country: 'Cassmere' }, { port: 'Veldra Bay', country: 'Veldra' },
+        { port: 'Zor City', country: 'Zorvath' }
+      ]
+    },
+    registry: [
+      { customer_id: 'CUST-1001', seller: 'Greenleaf Fertilisers Co.', invoice_no: 'INV-2026-0042', invoice_date: '2026-09-14', currency: 'USD', amount: 61500.0, financed_in_case: 'IA-2026-0815' },
+      { customer_id: 'CUST-1001', seller: 'Greenleaf Fertilisers Co.', invoice_no: 'GF-INV-5390', invoice_date: '2026-08-01', currency: 'USD', amount: 44200.0, financed_in_case: 'IA-2026-0702' },
+      { customer_id: 'CUST-1003', seller: 'Northgate Textiles Ltd', invoice_no: 'NT-23988', invoice_date: '2026-09-30', currency: 'USD', amount: 48000.0, financed_in_case: 'IA-2026-0861' },
+      { customer_id: 'CUST-1002', seller: 'Halvorsen Engine Works Ltd', invoice_no: 'HEW-1184', invoice_date: '2026-10-02', currency: 'USD', amount: 92000.0, financed_in_case: 'IA-2026-0877' }
+    ],
+    users: [
+      { user_id: 'u-aisha', name: 'Aisha Rahman', roles: ['OPS_OFFICER'] },
+      { user_id: 'u-ben', name: 'Ben Okafor', roles: ['OPS_OFFICER'] },
+      { user_id: 'u-chen', name: 'Chen Wei', roles: ['COMPLIANCE_OFFICER'] },
+      { user_id: 'u-dana', name: 'Dana Kowalski', roles: ['TEAM_LEAD'] },
+      { user_id: 'u-eli', name: 'Eli Navarro', roles: ['TEAM_LEAD', 'OPS_MANAGER'] },
+      { user_id: 'u-farid', name: 'Farid Hassan', roles: ['OPS_MANAGER'] },
+      { user_id: 'u-grace', name: 'Grace Lindqvist', roles: ['CREDIT_MANAGER'] }
+    ],
+    today: '2026-11-20'
+  };
+
+  /* ---------- 2. Helpers ---------- */
+  const SUFFIXES = ['LTD', 'LIMITED', 'CO', 'COMPANY', 'LLC', 'INC', 'SA', 'PLC', 'CORP', 'CORPORATION'];
+
+  function normName(s) {
+    return String(s == null ? '' : s).toUpperCase()
+      .replace(/[^A-Z0-9]+/g, ' ').trim()
+      .split(' ').filter(t => t && SUFFIXES.indexOf(t) === -1).join(' ');
+  }
+  function normKey(s) {
+    return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  }
+  // Token-sort similarity (rapidfuzz `token_sort_ratio` semantics, FR-NM-01):
+  // normalise → sort tokens → normalised Levenshtein similarity 0..1
+  function sim(a, b) {
+    const A = normName(a).split(' ').filter(Boolean).sort().join(' ');
+    const B = normName(b).split(' ').filter(Boolean).sort().join(' ');
+    if (!A || !B) return 0;
+    if (A === B) return 1;
+    const m = A.length, n = B.length;
+    let prev = new Array(n + 1), cur = new Array(n + 1);
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (let j = 1; j <= n; j++) {
+        const cost = A.charCodeAt(i - 1) === B.charCodeAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      const t = prev; prev = cur; cur = t;
+    }
+    return +(1 - prev[n] / Math.max(m, n)).toFixed(4);
+  }
+  function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
+  function toNum(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+  function parseDate(s) {
+    if (!s) return null;
+    const d = new Date(s + 'T00:00:00Z');
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function addDays(iso, n) {
+    const d = parseDate(iso); if (!d) return null;
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function daysBetween(a, b) {
+    const A = parseDate(a), B = parseDate(b);
+    if (!A || !B) return null;
+    return Math.round((B - A) / 86400000);
+  }
+  function toKG(qty, unit) {
+    const u = String(unit || '').toUpperCase();
+    if (u === 'KG') return toNum(qty);
+    if (u === 'MT') return toNum(qty) * 1000;
+    return null;
+  }
+  function commodityOf(text) {
+    const t = String(text || '').toLowerCase();
+    let best = null;
+    REF.benchmarks.forEach(b => {
+      b.keywords.forEach(k => {
+        if (t.indexOf(k) !== -1) {
+          if (!best || k.length > best.hit) best = { code: b.commodity_code, hit: k.length };
+        }
+      });
+    });
+    return best ? best.code : null;
+  }
+  function countryRiskOf(country) {
+    const c = REF.countryRisk.countries.find(x => x.country === country);
+    return c ? c.risk : null;
+  }
+  function portCountry(port) {
+    const p = REF.countryRisk.ports.find(x => x.port === port);
+    return p ? p.country : null;
+  }
+  const RISK_ORDER = { LOW: 0, MEDIUM: 1, HIGH: 2, PROHIBITED: 3 };
+
+  /* ---------- 3. Engine ---------- */
+  function evaluate(caseData) {
+    const docs = caseData.docs;
+    const byType = t => docs.filter(d => d.doc_type === t);
+    const appDoc = byType('APPLICATION')[0];
+    const app = appDoc ? appDoc.fields : {};
+    const val = (f) => (f && f.value !== undefined) ? f.value : null;
+
+    const applicationNo = val(app.application_no) || caseData.folder;
+    const applicationDate = val(app.application_date);
+    const customerId = val(app.customer_id);
+    const customer = REF.customers.find(c => c.customer_id === customerId) || null;
+    const txType = val(app.transaction_type);
+    const requestedAmount = toNum(val(app.requested_amount));
+    const requestedTenor = toNum(val(app.requested_tenor_days));
+
+    const flags = [];
+    const addFlag = (f) => flags.push(Object.assign({ points: 0, evidence: '' }, f));
+
+    /* --- C00: UNKNOWN files --- */
+    byType('UNKNOWN').forEach(d => {
+      addFlag({ id: 'C00', severity: 'MINOR', points: 0, message: '无法识别的文件，已忽略', evidence: d.file + ' · 类型置信度 ' + d.type_confidence });
+    });
+
+    /* --- C01: required documents --- */
+    const required = (REF.policy.required_documents[txType] || []).slice();
+    if (customer && customer.requires_packing_list) required.push('PACKING_LIST');
+    const missingDocs = required.filter(t => byType(t).length === 0);
+    if (missingDocs.length) {
+      addFlag({ id: 'C01', severity: 'CRITICAL', points: 0, message: '缺少必需单据：' + missingDocs.join('、'), evidence: '交易类型 ' + txType + ' 要求 ' + required.join(' / ') });
+    }
+
+    /* --- Invoices --- */
+    const invoices = byType('INVOICE').map(d => {
+      const f = d.fields;
+      const lines = val(f.lines) || [];
+      const linesSum = round2(lines.reduce((s, l) => s + toNum(l.qty) * toNum(l.unit_price), 0));
+      const freight = toNum(val(f.freight));
+      const tax = toNum(val(f.tax));
+      const discount = toNum(val(f.discount));
+      const recomputedTotal = round2(linesSum + freight + tax - discount);
+      const statedTotal = toNum(val(f.stated_total));
+      const statedSubtotal = toNum(val(f.stated_subtotal));
+      return {
+        file: d.file, typeConfidence: d.type_confidence, fields: f,
+        no: val(f.invoice_no), date: val(f.invoice_date),
+        seller: val(f.seller), sellerCountry: val(f.seller_country),
+        buyer: val(f.buyer), buyerCountry: val(f.buyer_country),
+        currency: val(f.currency), poRef: val(f.po_ref), incoterm: val(f.incoterm),
+        lines: lines, linesSum: linesSum,
+        freight: freight, tax: tax, discount: discount,
+        recomputedTotal: recomputedTotal, statedTotal: statedTotal, statedSubtotal: statedSubtotal,
+        paymentTermsDays: toNum(val(f.payment_terms_days)),
+        dueDate: val(f.due_date),
+        goodsDescription: lines.map(l => l.description).join(' '),
+        valueUsed: statedTotal, valueBasis: 'stated_total',
+        usd: 0, shippedRatio: 1, eligibleUsd: 0, ineligibleReason: null,
+        shippedQty: 0, invoicedQty: toNum(lines.reduce((s, l) => s + toNum(l.qty), 0)),
+        invoicedUnit: lines.length ? lines[0].unit : null,
+        contributing: []
+      };
+    });
+    const invByNo = {};
+    invoices.forEach(i => { invByNo[normKey(i.no)] = i; });
+
+    /* --- T03: invoice numbers on application vs provided --- */
+    const listed = (val(app.invoice_numbers) || []).map(normKey);
+    const provided = invoices.map(i => normKey(i.no));
+    const missingInvoices = (val(app.invoice_numbers) || []).filter(n => provided.indexOf(normKey(n)) === -1);
+    const extraInvoices = provided.filter(n => listed.indexOf(n) === -1);
+    if (missingInvoices.length) {
+      addFlag({ id: 'T03', severity: 'CRITICAL', points: 0, message: '申请表列明的发票未提供：' + missingInvoices.join('、'), evidence: '申请表：' + (val(app.invoice_numbers) || []).join(', ') });
+    }
+    extraInvoices.forEach(n => {
+      const inv = invByNo[n];
+      addFlag({ id: 'T03', severity: 'MINOR', points: 0, message: '发票不在申请表列明范围内，已排除：' + (inv ? inv.no : n), evidence: inv ? inv.file : '' });
+      if (inv) { inv.excluded = true; inv.ineligibleReason = '未在申请表列明（T03），已排除'; }
+    });
+
+    /* --- T01: applicant vs invoice counterparty --- */
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const applicant = val(app.applicant_name);
+      const party = txType === 'EXPORT_SALE' ? inv.seller : inv.buyer;
+      const s = sim(applicant, party);
+      inv.nameScore = s;
+      if (s < REF.policy.tolerances.name_match_pass) {
+        const sev = s >= REF.policy.tolerances.name_match_review ? 'MAJOR' : 'CRITICAL';
+        addFlag({ id: 'T01', severity: sev, points: sev === 'MAJOR' ? 10 : 0, message: '申请人与发票交易方名称相似度 ' + s.toFixed(2), evidence: '申请表「' + applicant + '」 vs 发票「' + party + '」', invoice: inv.no });
+        if (sev === 'CRITICAL') { inv.ineligible = true; inv.ineligibleReason = '申请人名称不匹配（T01）'; }
+      }
+    });
+
+    /* --- T04: invoice arithmetic --- */
+    invoices.forEach(inv => {
+      const diff = Math.abs(inv.statedTotal - inv.recomputedTotal);
+      inv.t04Diff = round2(diff);
+      if (diff > REF.policy.tolerances.amount_abs_usd) {
+        addFlag({ id: 'T04', severity: 'MAJOR', points: 10, message: '发票算术复核偏差 ' + diff.toFixed(2) + ' USD', evidence: '行合计 ' + inv.linesSum.toFixed(2) + ' + 运费 ' + inv.freight.toFixed(2) + ' = ' + inv.recomputedTotal.toFixed(2) + '，票面 ' + inv.statedTotal.toFixed(2), invoice: inv.no });
+        inv.valueUsed = Math.min(inv.statedTotal, inv.recomputedTotal);
+        inv.valueBasis = 'min(stated_total, recomputed)';
+      }
+    });
+
+    /* --- T07: dates --- */
+    const pos = byType('PURCHASE_ORDER');
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const age = daysBetween(inv.date, applicationDate);
+      inv.ageDays = age;
+      if (age != null && age > REF.policy.max_invoice_age_days) {
+        addFlag({ id: 'T07', severity: 'CRITICAL', points: 0, message: '发票账龄 ' + age + ' 天，超过 ' + REF.policy.max_invoice_age_days + ' 天上限', evidence: '发票日 ' + inv.date + '，申请日 ' + applicationDate, invoice: inv.no });
+        inv.ineligible = true; inv.ineligibleReason = '发票账龄超限（T07）';
+      }
+      if (age != null && age < 0) {
+        addFlag({ id: 'T07', severity: 'CRITICAL', points: 0, message: '发票日期晚于申请日期', evidence: '发票日 ' + inv.date + '，申请日 ' + applicationDate, invoice: inv.no });
+        inv.ineligible = true; inv.ineligibleReason = '发票日期晚于申请日（T07）';
+      }
+      const po = inv.poRef ? pos.find(p => normKey(val(p.fields.po_no)) === normKey(inv.poRef)) : null;
+      if (po) {
+        const poDate = val(po.fields.po_date);
+        if (poDate && inv.date && poDate > inv.date) {
+          addFlag({ id: 'T07', severity: 'MAJOR', points: 10, message: '采购订单日期晚于发票日期', evidence: 'PO ' + poDate + ' > 发票 ' + inv.date, invoice: inv.no });
+        }
+        const transports = byType('TRANSPORT_DOCUMENT').filter(t => (val(t.fields.invoice_refs) || []).some(r => normKey(r) === normKey(inv.no)));
+        transports.forEach(t => {
+          const sd = val(t.fields.shipment_date);
+          if (sd && poDate && sd < poDate) addFlag({ id: 'T07', severity: 'MAJOR', points: 10, message: '装运日期早于采购订单日期', evidence: sd + ' < PO ' + poDate, invoice: inv.no });
+          if (sd && applicationDate && sd > applicationDate) addFlag({ id: 'T07', severity: 'MAJOR', points: 10, message: '装运日期晚于申请日期', evidence: sd + ' > 申请 ' + applicationDate, invoice: inv.no });
+        });
+      }
+    });
+
+    /* --- T06: shipped vs invoiced --- */
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const transports = byType('TRANSPORT_DOCUMENT').filter(t => (val(t.fields.invoice_refs) || []).some(r => normKey(r) === normKey(inv.no)));
+      if (!transports.length) {
+        addFlag({ id: 'T06', severity: 'CRITICAL', points: 0, message: '无运输单据可核对发货数量', evidence: '发票 ' + inv.no + ' 未被任何运输单据引用', invoice: inv.no });
+        inv.ineligible = true; inv.ineligibleReason = '无运输单据（T06）';
+        return;
+      }
+      const invUnit = String(inv.invoicedUnit || '').toUpperCase();
+      const invKG = toKG(inv.invoicedQty, invUnit);
+      let shippedTotal = 0, unconvertible = false, basisUnit = invKG != null ? 'KG' : invUnit;
+      transports.forEach(t => {
+        const q = toNum(val(t.fields.quantity)), u = String(val(t.fields.unit) || '').toUpperCase();
+        let v;
+        if (invKG != null) v = toKG(q, u);                                  // 双方均可换算为 KG
+        else if (u === invUnit) v = q;                                       // 同单位直接比较（UNIT / UNIT）
+        else v = null;                                                       // 不可换算
+        if (v == null) unconvertible = true;
+        else shippedTotal += v;
+        inv.contributing.push({ file: t.file, docNo: val(t.fields.doc_no), qty: q, unit: u, basis: v });
+      });
+      const invoicedBasis = invKG != null ? invKG : inv.invoicedQty;
+      if (unconvertible || !invoicedBasis) {
+        addFlag({ id: 'T06', severity: 'MAJOR', points: 10, message: '计量单位不可换算，比率按 1.00 计', evidence: '开票 ' + inv.invoicedQty + ' ' + inv.invoicedUnit, invoice: inv.no });
+        inv.shippedRatio = 1; inv.shippedQty = inv.invoicedQty; inv.shippedBasis = null; inv.invoicedBasis = null;
+        return;
+      }
+      const ratio = shippedTotal / invoicedBasis;
+      inv.shippedBasis = shippedTotal; inv.invoicedBasis = invoicedBasis; inv.basisUnit = basisUnit;
+      inv.shippedQty = inv.invoicedQty * Math.min(ratio, 1);
+      const fmtBasis = (n) => n.toLocaleString() + ' ' + basisUnit;
+      if (ratio < 0.98) {
+        addFlag({ id: 'T06', severity: 'MAJOR', points: 10, message: '发货量仅达开票量的 ' + (ratio * 100).toFixed(1) + '%，按比例折减', evidence: '已发 ' + fmtBasis(shippedTotal) + ' / 开票 ' + fmtBasis(invoicedBasis), invoice: inv.no });
+        inv.shippedRatio = ratio;
+      } else if (ratio > 1.02) {
+        addFlag({ id: 'T06', severity: 'MINOR', points: 0, message: '发货量超开票量 ' + ((ratio - 1) * 100).toFixed(1) + '%，比率封顶 1.00', evidence: '已发 ' + fmtBasis(shippedTotal) + ' / 开票 ' + fmtBasis(invoicedBasis), invoice: inv.no });
+        inv.shippedRatio = 1;
+      } else {
+        inv.shippedRatio = Math.min(ratio, 1);
+      }
+    });
+
+    /* --- T05: PO linkage --- */
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const po = inv.poRef ? pos.find(p => normKey(val(p.fields.po_no)) === normKey(inv.poRef)) : null;
+      if (txType === 'IMPORT_PURCHASE') {
+        if (!inv.poRef) addFlag({ id: 'T05', severity: 'MAJOR', points: 10, message: '进口发票未引用采购订单号', evidence: 'PO ref 为空', invoice: inv.no });
+        else if (!po) addFlag({ id: 'T05', severity: 'CRITICAL', points: 0, message: '引用的采购订单未提供：' + inv.poRef, evidence: '发票引用 ' + inv.poRef, invoice: inv.no });
+      }
+      if (po) {
+        const poTotal = toNum(val(po.fields.total));
+        const goodsValue = inv.linesSum;
+        if (poTotal > 0 && goodsValue > poTotal * (1 + REF.policy.tolerances.po_overrun_pct)) {
+          addFlag({ id: 'T05', severity: 'MAJOR', points: 10, message: '货值超采购订单 ' + (((goodsValue / poTotal) - 1) * 100).toFixed(1) + '%', evidence: '货值 ' + goodsValue.toFixed(2) + ' vs PO ' + poTotal.toFixed(2), invoice: inv.no });
+        }
+      }
+    });
+
+    /* --- T02: parties agree across documents --- */
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const po = inv.poRef ? pos.find(p => normKey(val(p.fields.po_no)) === normKey(inv.poRef)) : null;
+      const transports = byType('TRANSPORT_DOCUMENT').filter(t => (val(t.fields.invoice_refs) || []).some(r => normKey(r) === normKey(inv.no)));
+      const checks = [];
+      transports.forEach(t => {
+        checks.push({ label: '卖方/发货人', a: inv.seller, b: val(t.fields.shipper) });
+        checks.push({ label: '买方/收货人', a: inv.buyer, b: val(t.fields.consignee) });
+      });
+      if (po) {
+        checks.push({ label: '卖方/供应商', a: inv.seller, b: val(po.fields.seller) });
+        checks.push({ label: '买方/采购方', a: inv.buyer, b: val(po.fields.buyer) });
+      }
+      checks.forEach(c => {
+        const s = sim(c.a, c.b);
+        if (s < REF.policy.tolerances.name_match_pass) {
+          addFlag({ id: 'T02', severity: 'MAJOR', points: 10, message: c.label + '不一致（相似度 ' + s.toFixed(2) + '）', evidence: '「' + c.a + '」 vs 「' + c.b + '」', invoice: inv.no });
+        }
+      });
+    });
+
+    /* --- T08: currency allowed --- */
+    if (customer) {
+      invoices.forEach(inv => {
+        if (inv.excluded) return;
+        if (customer.allowed_currencies.indexOf(inv.currency) === -1) {
+          addFlag({ id: 'T08', severity: 'CRITICAL', points: 0, message: '币种 ' + inv.currency + ' 不在客户许可清单内', evidence: '许可：' + customer.allowed_currencies.join(', '), invoice: inv.no });
+          inv.ineligible = true; inv.ineligibleReason = '币种不允许（T08）';
+        }
+      });
+    }
+
+    /* --- T09: same commodity family --- */
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const invC = commodityOf(inv.goodsDescription);
+      inv.commodity = invC;
+      const po = inv.poRef ? pos.find(p => normKey(val(p.fields.po_no)) === normKey(inv.poRef)) : null;
+      const transports = byType('TRANSPORT_DOCUMENT').filter(t => (val(t.fields.invoice_refs) || []).some(r => normKey(r) === normKey(inv.no)));
+      const others = [];
+      if (po) others.push({ src: '采购订单', c: commodityOf(val(po.fields.goods_description) || (val(po.fields.lines) || []).map(l => l.description).join(' ')) });
+      transports.forEach(t => others.push({ src: '运输单据', c: commodityOf(val(t.fields.goods_description)) }));
+      others.forEach(o => {
+        if (o.c && invC && o.c !== invC) {
+          addFlag({ id: 'T09', severity: 'MAJOR', points: 10, message: '货物品类不一致：发票 ' + invC + ' vs ' + o.src + ' ' + o.c, evidence: inv.goodsDescription, invoice: inv.no });
+        }
+      });
+    });
+
+    /* --- T10: country / port risk --- */
+    let worstRisk = 'LOW', worstWhere = '';
+    const riskSources = [];
+    invoices.forEach(inv => {
+      if (inv.sellerCountry) riskSources.push({ where: inv.seller + '（' + inv.sellerCountry + '）', risk: countryRiskOf(inv.sellerCountry) });
+      if (inv.buyerCountry) riskSources.push({ where: inv.buyer + '（' + inv.buyerCountry + '）', risk: countryRiskOf(inv.buyerCountry) });
+    });
+    byType('TRANSPORT_DOCUMENT').forEach(t => {
+      ['port_of_loading', 'port_of_discharge'].forEach(k => {
+        const p = val(t.fields[k]);
+        if (p) riskSources.push({ where: p, risk: countryRiskOf(portCountry(p)) });
+      });
+    });
+    riskSources.forEach(r => {
+      if (r.risk && RISK_ORDER[r.risk] > RISK_ORDER[worstRisk]) { worstRisk = r.risk; worstWhere = r.where; }
+    });
+    if (worstRisk === 'MEDIUM') {
+      addFlag({ id: 'T10', severity: 'MAJOR', points: REF.matrix.risk_points.country_MEDIUM, message: '国别/港口风险 MEDIUM：' + worstWhere, evidence: 'country_risk.json' });
+    } else if (worstRisk === 'HIGH') {
+      addFlag({ id: 'T10', severity: 'MAJOR', points: REF.matrix.risk_points.country_HIGH, message: '国别/港口风险 HIGH：' + worstWhere, evidence: 'country_risk.json · 需合规放行' });
+    } else if (worstRisk === 'PROHIBITED') {
+      addFlag({ id: 'T10', severity: 'CRITICAL', points: 0, message: '涉及 PROHIBITED 国别，不可豁免：' + worstWhere, evidence: 'country_risk.json' });
+    }
+
+    /* --- T11: packing list weight --- */
+    const pls = byType('PACKING_LIST');
+    pls.forEach(pl => {
+      const ref = val(pl.fields.invoice_ref);
+      const inv = invByNo[normKey(ref)];
+      if (!inv) return;
+      const transports = byType('TRANSPORT_DOCUMENT').filter(t => (val(t.fields.invoice_refs) || []).some(r => normKey(r) === normKey(inv.no)));
+      const sumGross = transports.reduce((s, t) => s + toNum(val(t.fields.gross_weight_kg)), 0);
+      const plGross = toNum(val(pl.fields.gross_weight_kg));
+      if (sumGross > 0 && plGross > 0) {
+        const dev = Math.abs(plGross - sumGross) / sumGross;
+        if (dev > REF.policy.tolerances.weight_pct) {
+          addFlag({ id: 'T11', severity: 'MAJOR', points: 10, message: '装箱单毛重与运输单据偏差 ' + (dev * 100).toFixed(2) + '%', evidence: '装箱单 ' + plGross.toLocaleString() + ' kg vs 运输合计 ' + sumGross.toLocaleString() + ' kg', invoice: inv.no });
+        }
+      }
+    });
+
+    /* --- T12: approved counterparty --- */
+    if (customer) {
+      invoices.forEach(inv => {
+        if (inv.excluded) return;
+        const party = txType === 'EXPORT_SALE' ? inv.buyer : inv.seller;
+        const best = Math.max.apply(null, customer.approved_counterparties.map(n => sim(n, party)).concat([0]));
+        inv.counterpartyScore = best;
+        if (best < REF.policy.tolerances.name_match_pass) {
+          addFlag({ id: 'T12', severity: 'MAJOR', points: REF.matrix.risk_points.counterparty_not_in_approved_list, message: '交易对手不在客户核准名单：' + party, evidence: '核准名单：' + customer.approved_counterparties.join(', ') + ' · 相似度 ' + best.toFixed(2), invoice: inv.no });
+        }
+      });
+    }
+
+    /* --- D01 / D02: duplicates --- */
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const exact = REF.registry.find(r =>
+        r.customer_id === customerId &&
+        normName(r.seller) === normName(inv.seller) &&
+        normKey(r.invoice_no) === normKey(inv.no));
+      if (exact) {
+        addFlag({ id: 'D01', severity: 'CRITICAL', points: REF.matrix.risk_points.exact_duplicate_invoice, message: '重复融资：该发票已在 ' + exact.financed_in_case + ' 融资', evidence: '登记簿 ' + exact.invoice_no + ' · ' + exact.invoice_date + ' · ' + exact.amount.toFixed(2) + ' ' + exact.currency, invoice: inv.no });
+        inv.ineligible = true; inv.ineligibleReason = '重复融资（D01）';
+        return;
+      }
+      const near = REF.registry.find(r => {
+        if (r.customer_id !== customerId) return false;
+        if (normName(r.seller) !== normName(inv.seller)) return false;
+        const amtDev = Math.abs(r.amount - inv.statedTotal) / (r.amount || 1);
+        const dayDev = Math.abs(daysBetween(r.invoice_date, inv.date) || 999);
+        return amtDev <= REF.policy.tolerances.near_duplicate_amount_pct && dayDev <= REF.policy.tolerances.near_duplicate_days;
+      });
+      if (near) {
+        addFlag({ id: 'D02', severity: 'MAJOR', points: REF.matrix.risk_points.near_duplicate_invoice, message: '疑似重复：与 ' + near.invoice_no + ' 金额/日期高度接近', evidence: near.invoice_date + ' · ' + near.amount.toFixed(2), invoice: inv.no });
+      }
+    });
+
+    /* --- P01: price benchmark --- */
+    invoices.forEach(inv => {
+      if (inv.excluded) return;
+      const c = commodityOf(inv.goodsDescription);
+      if (!c) return;
+      const bm = REF.benchmarks.find(b => b.commodity_code === c);
+      const rate = REF.fx.rates_to_usd[inv.currency];
+      if (!bm || !rate) return;
+      const qty = inv.lines.reduce((s, l) => s + toNum(l.qty), 0);
+      const amountUsd = inv.lines.reduce((s, l) => s + toNum(l.qty) * toNum(l.unit_price) * rate, 0);
+      if (!qty) return;
+      const avgUsd = amountUsd / qty;
+      const dev = (avgUsd - bm.benchmark_usd) / bm.benchmark_usd;
+      inv.avgUnitPriceUsd = round2(avgUsd);
+      inv.benchmarkUsd = bm.benchmark_usd;
+      inv.priceDeviation = +(dev * 100).toFixed(2);
+      const abs = Math.abs(dev);
+      if (abs > REF.policy.tolerances.price_deviation_high) {
+        addFlag({ id: 'P01', severity: 'MAJOR', points: REF.matrix.risk_points.price_deviation_over_50_pct, message: '单价偏离基准 ' + (dev * 100).toFixed(1) + '%（>50%）', evidence: '加权均价 ' + avgUsd.toFixed(2) + ' USD vs 基准 ' + bm.benchmark_usd.toFixed(2) + ' USD/' + bm.unit, invoice: inv.no });
+      } else if (abs > REF.policy.tolerances.price_deviation_warn) {
+        addFlag({ id: 'P01', severity: 'MAJOR', points: REF.matrix.risk_points.price_deviation_30_to_50_pct, message: '单价偏离基准 ' + (dev * 100).toFixed(1) + '%（30–50%）', evidence: '加权均价 ' + avgUsd.toFixed(2) + ' USD vs 基准 ' + bm.benchmark_usd.toFixed(2) + ' USD/' + bm.unit, invoice: inv.no });
+      }
+    });
+
+    /* --- S01: screening --- */
+    const partyNames = [];
+    invoices.forEach(inv => {
+      if (inv.seller) partyNames.push({ n: inv.seller, role: '卖方' });
+      if (inv.buyer) partyNames.push({ n: inv.buyer, role: '买方' });
+    });
+    byType('TRANSPORT_DOCUMENT').forEach(t => {
+      const sh = val(t.fields.shipper); if (sh) partyNames.push({ n: sh, role: '发货人' });
+    });
+    let watchHit = null;
+    partyNames.forEach(p => {
+      REF.watchlist.forEach(w => {
+        const s = sim(w.name, p.n);
+        if (s >= REF.policy.tolerances.screening_strong_match) {
+          if (!watchHit || s > watchHit.score) watchHit = { score: s, party: p.n, entry: w, level: '强匹配' };
+        } else if (s >= REF.policy.tolerances.screening_potential_match) {
+          if (!watchHit || s > watchHit.score) watchHit = { score: s, party: p.n, entry: w, level: '潜在匹配' };
+        }
+      });
+    });
+    if (watchHit) {
+      addFlag({ id: 'S01', severity: 'MAJOR', points: 0, message: '观察名单' + watchHit.level + '：' + watchHit.party + '（' + watchHit.entry.entry_id + '）', evidence: '相似度 ' + watchHit.score.toFixed(2) + ' · ' + watchHit.entry.name });
+    }
+
+    /* --- Eligible value --- */
+    invoices.forEach(inv => {
+      const rate = REF.fx.rates_to_usd[inv.currency];
+      inv.fxRate = rate == null ? null : rate;
+      inv.usd = rate == null ? 0 : round2(inv.valueUsed * rate);
+      if (inv.ineligible) { inv.eligibleUsd = 0; return; }
+      if (rate == null) { inv.eligibleUsd = 0; inv.ineligibleReason = '无汇率（T08 前置）'; return; }
+      inv.eligibleUsd = round2(inv.usd * Math.min(inv.shippedRatio, 1));
+    });
+    const totalEligible = round2(invoices.reduce((s, i) => s + (i.eligibleUsd || 0), 0));
+
+    /* --- Advance --- */
+    const margin = customer ? customer.margin_of_financing : 0;
+    const available = customer ? round2(customer.limit_usd - customer.outstanding_usd) : 0;
+    const eligibleTimesMargin = round2(totalEligible * margin);
+    const candidates = [
+      { label: '申请金额', value: requestedAmount },
+      { label: '合格金额 × 融资比例', value: eligibleTimesMargin },
+      { label: '可用额度', value: available }
+    ];
+    candidates.sort((a, b) => a.value - b.value);
+    const binding = candidates[0];
+    const advanceRaw = round2(Math.max(0, binding.value));
+    // 向下取整到百美元：同时满足 WE-001 / WE-002 / WE-003（见 ASSUMPTIONS.md A-03）
+    const advance = Math.max(0, Math.floor(advanceRaw / 100) * 100);
+    const utilisationAfter = customer ? +(((customer.outstanding_usd + advance) / customer.limit_usd) * 100).toFixed(2) : 0;
+
+    if (utilisationAfter > 90) {
+      addFlag({ id: 'L01', severity: 'MAJOR', points: REF.matrix.risk_points.utilisation_after_advance_over_90_pct, message: '用信后利用率 ' + utilisationAfter.toFixed(2) + '% 超过 90%', evidence: '(已用 ' + customer.outstanding_usd.toLocaleString() + ' + 垫款 ' + advance.toLocaleString() + ') / 额度 ' + customer.limit_usd.toLocaleString() });
+    }
+    if (advance > 0 && advance < REF.policy.min_advance_usd) {
+      addFlag({ id: 'FR-ADV-09', severity: 'CRITICAL', points: 0, message: '垫款 ' + advance.toLocaleString() + ' USD 低于产品起贷金额 ' + REF.policy.min_advance_usd.toLocaleString() + ' USD', evidence: 'product_policy.json' });
+    }
+
+    /* --- Tenor / maturity --- */
+    const eligibleInvoices = invoices.filter(i => (i.eligibleUsd || 0) > 0);
+    const termsList = eligibleInvoices.map(i => i.paymentTermsDays + REF.policy.grace_days_after_payment_terms);
+    const tenorCandidates = [
+      { label: '申请期限', value: requestedTenor },
+      { label: '产品上限', value: REF.policy.max_tenor_days }
+    ];
+    if (customer && customer.max_tenor_days) tenorCandidates.push({ label: '客户上限', value: customer.max_tenor_days });
+    if (termsList.length) tenorCandidates.push({ label: '账期 + 宽限', value: Math.min.apply(null, termsList) });
+    tenorCandidates.sort((a, b) => a.value - b.value);
+    const tenorBinding = tenorCandidates[0];
+    const tenorDays = tenorBinding.value;
+    const maturityDate = addDays(applicationDate, tenorDays);
+
+    /* --- Risk --- */
+    const riskScore = flags.reduce((s, f) => s + (f.points || 0), 0);
+    let riskBand = 'LOW';
+    REF.matrix.risk_bands.forEach(b => {
+      if (riskScore >= b.min && (b.max === null || riskScore <= b.max)) riskBand = b.band;
+    });
+
+    /* --- Route --- */
+    const hasCritical = flags.some(f => f.severity === 'CRITICAL');
+    const prohibited = worstRisk === 'PROHIBITED';
+    const complianceHold = !!watchHit || worstRisk === 'HIGH';
+
+    let route, routeReason;
+    if (missingDocs.length || missingInvoices.length) { route = 'DOCS_REQUESTED'; routeReason = '缺少必需单据或申请表列明的发票'; }
+    else if (prohibited) { route = 'AUTO_REJECT_RECOMMENDED'; routeReason = '涉及 PROHIBITED 国别，不可豁免'; }
+    else if (advance <= 0) { route = 'REJECT_RECOMMENDED'; routeReason = '无合格金额，无可融资标的'; }
+    else { route = 'L1'; routeReason = 'MUST 单级审批（FR-AP-01）'; }
+
+    // SHOULD 矩阵
+    const matrixLevels = ['L1'];
+    if (advance > 100000 || riskBand === 'MEDIUM' || riskBand === 'HIGH') matrixLevels.push('L2');
+    if (advance > 300000 || riskBand === 'HIGH') matrixLevels.push('L3');
+    const matrixRoute = (complianceHold ? 'COMPLIANCE_HOLD -> ' : '') + matrixLevels.join(' -> ');
+
+    /* --- Low confidence critical fields --- */
+    const CRITICAL_FIELDS = {
+      APPLICATION: ['application_no', 'application_date', 'customer_id', 'applicant_name', 'transaction_type', 'invoice_numbers', 'requested_amount', 'requested_tenor_days'],
+      INVOICE: ['invoice_no', 'invoice_date', 'seller', 'buyer', 'currency', 'stated_total'],
+      PURCHASE_ORDER: ['po_no', 'po_date', 'total'],
+      TRANSPORT_DOCUMENT: ['doc_no', 'shipment_date', 'quantity', 'invoice_refs'],
+      PACKING_LIST: ['pl_no', 'gross_weight_kg']
+    };
+    const lowConf = [];
+    docs.forEach(d => {
+      const keys = CRITICAL_FIELDS[d.doc_type] || [];
+      keys.forEach(k => {
+        const f = d.fields[k];
+        if (f && f.confidence != null && f.confidence < REF.policy.tolerances.extraction_confidence_min) {
+          lowConf.push({ file: d.file, field: k, confidence: f.confidence, value: f.value });
+        }
+      });
+    });
+    lowConf.forEach(lc => {
+      addFlag({ id: 'LOW_CONFIDENCE', severity: 'MAJOR', points: 0, message: '关键字段置信度 ' + lc.confidence.toFixed(2) + '：' + lc.field + '（' + lc.file + '）', evidence: '需经办人确认或修正后方可提交', gate: true, file: lc.file, field: lc.field });
+    });
+
+    const result = {
+      applicationNo, applicationDate, customerId, customerName: customer ? customer.name : null,
+      customerCountry: customer ? customer.country : null,
+      txType, requestedAmount, requestedTenor, requestedCurrency: val(app.requested_currency),
+      goodsDescription: val(app.goods_description),
+      invoices, flags, docs,
+      totalEligible, margin, limit: customer ? customer.limit_usd : 0,
+      outstanding: customer ? customer.outstanding_usd : 0, available,
+      eligibleTimesMargin, advanceRaw, advance, bindingCap: binding.label,
+      tenorCandidates, tenorBinding: tenorBinding.label, tenorDays, maturityDate,
+      utilisationAfter, riskScore, riskBand, route, routeReason, matrixRoute, matrixLevels,
+      complianceHold, watchHit, worstRisk, worstWhere,
+      missingDocs, missingInvoices, lowConf,
+      hasCritical,
+      specialInstructions: customer ? customer.special_instructions : [],
+      suggestedStatus: (route === 'DOCS_REQUESTED') ? 'DOCS_REQUESTED'
+        : (complianceHold ? 'COMPLIANCE_HOLD' : 'NEEDS_REVIEW')
+    };
+    return result;
+  }
+
+  root.Engine = { evaluate, normName, normKey, sim, round2, REF };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ============================================================
+   Extraction output per case — mirrors schemas/extraction_record.schema.json
+   Values transcribed from the starter-kit PDFs (cases/CASE-xxx).
+   Confidence figures are produced by the mock extractor; CASE-005/doc_02
+   is a noisy scan and stays deliberately low.
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  const f = (value, confidence, page, source_text, raw) => ({ value, confidence, page: page || 1, source_text: source_text || '', raw: raw === undefined ? String(value) : raw });
+
+  const CASES = [
+    /* ======================= CASE-001 ======================= */
+    {
+      folder: 'CASE-001',
+      docs: [
+        {
+          file: 'doc_01.pdf', doc_type: 'APPLICATION', type_confidence: 0.97, fields: {
+            application_no: f('IA-APP-26-1101', 0.99, 1, 'Application no. IA-APP-26-1101'),
+            application_date: f('2026-11-18', 0.98, 1, 'Date of application 18 Nov 2026', '18 Nov 2026'),
+            customer_id: f('CUST-1001', 0.99, 1, 'Customer ID CUST-1001'),
+            applicant_name: f('Sunfield Agro Supplies Ltd', 0.99, 1, 'Applicant (legal name) Sunfield Agro Supplies Ltd'),
+            transaction_type: f('IMPORT_PURCHASE', 0.99, 1, '[X] Import / purchase financing'),
+            counterparties: f(['Greenleaf Fertilisers Co.'], 0.97, 1, 'Counterparty (buyer / supplier) Greenleaf Fertilisers Co.'),
+            invoice_numbers: f(['GF-INV-5521'], 0.98, 1, 'Invoices to be financed GF-INV-5521'),
+            requested_amount: f(35000, 0.98, 1, 'Amount requested USD 35,000.00'),
+            requested_currency: f('USD', 0.99, 1, 'Amount requested USD 35,000.00'),
+            requested_tenor_days: f(60, 0.97, 1, 'Tenor requested 60 days'),
+            goods_description: f('Granular urea fertiliser', 0.96, 1, 'Goods Granular urea fertiliser'),
+            signatory_name: f('Mei Tan, Finance Director', 0.95, 1, 'Authorised signatory Mei Tan, Finance Director'),
+            signed: f(true, 0.99, 1, 'Signature /signed/ · Company stamp [stamped]')
+          }
+        },
+        {
+          file: 'doc_02.pdf', doc_type: 'INVOICE', type_confidence: 0.96, fields: {
+            invoice_no: f('GF-INV-5521', 0.99, 1, 'Invoice no. GF-INV-5521'),
+            invoice_date: f('2026-11-02', 0.97, 1, 'Invoice date 02 Nov 2026', '02 Nov 2026'),
+            seller: f('Greenleaf Fertilisers Co.', 0.98, 1, 'Greenleaf Fertilisers Co. · 88 Quay Street, Brevon'),
+            seller_country: f('Brevonia', 0.95, 1, '88 Quay Street, Brevon / Brevonia'),
+            buyer: f('Sunfield Agro Supplies Ltd', 0.98, 1, 'Bill to Sunfield Agro Supplies Ltd'),
+            buyer_country: f('Aldoria', 0.95, 1, '12 Granary Road, Aldor City / Aldoria'),
+            currency: f('USD', 0.99, 1, 'Unit price (USD) / TOTAL DUE (USD)'),
+            po_ref: f('PO-SF-0912', 0.96, 1, 'Your PO ref. PO-SF-0912'),
+            incoterm: f('CFR Port Aldor', 0.94, 1, 'Incoterm CFR Port Aldor'),
+            lines: f([{ description: 'Granular urea fertiliser 46% N, bulk', qty: 100, unit: 'MT', unit_price: 430.0, amount: 43000.0 }], 0.95, 1, '1 | Granular urea fertiliser 46% N, bulk | 100 | MT | 430.00 | 43,000.00'),
+            stated_subtotal: f(43000.0, 0.98, 1, 'Subtotal 43,000.00'),
+            freight: f(1200.0, 0.96, 1, 'Freight 1,200.00'),
+            tax: f(0.0, 0.95, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.95, 1, '—'),
+            stated_total: f(44200.0, 0.98, 1, 'TOTAL DUE (USD) 44,200.00'),
+            payment_terms_days: f(60, 0.95, 1, 'Payment terms 60 days from invoice date'),
+            due_date: f('2027-01-01', 0.93, 1, 'Due date 01 Jan 2027', '01 Jan 2027')
+          }
+        },
+        {
+          file: 'doc_03.pdf', doc_type: 'PURCHASE_ORDER', type_confidence: 0.95, fields: {
+            po_no: f('PO-SF-0912', 0.99, 1, 'PO no. PO-SF-0912'),
+            po_date: f('2026-10-15', 0.97, 1, 'PO date 15 Oct 2026', '15 Oct 2026'),
+            buyer: f('Sunfield Agro Supplies Ltd', 0.98, 1, 'Sunfield Agro Supplies Ltd · 12 Granary Road'),
+            seller: f('Greenleaf Fertilisers Co.', 0.98, 1, 'Supplier Greenleaf Fertilisers Co.'),
+            currency: f('USD', 0.99, 1, 'Currency USD'),
+            lines: f([{ description: 'Granular urea fertiliser', qty: 100, unit: 'MT', unit_price: 430.0, amount: 43000.0 }], 0.95, 1, '1 | Granular urea fertiliser | 100 | MT | 430.00 | 43,000.00'),
+            total: f(43000.0, 0.97, 1, 'PO total: USD 43,000.00'),
+            delivery_terms: f('CFR Port Aldor, shipment by 10 Nov 2026', 0.92, 1, 'Delivery terms CFR Port Aldor, shipment by 10 Nov 2026')
+          }
+        },
+        {
+          file: 'doc_04.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.94, fields: {
+            doc_no: f('BL-BRV-778120', 0.98, 1, 'Document no. BL-BRV-778120'),
+            doc_kind: f('BILL_OF_LADING', 0.96, 1, 'BILL OF LADING'),
+            shipper: f('Greenleaf Fertilisers Company', 0.94, 1, 'Shipper Greenleaf Fertilisers Company'),
+            consignee: f('SUNFIELD AGRO SUPPLIES LTD', 0.97, 1, 'Consignee SUNFIELD AGRO SUPPLIES LTD'),
+            port_of_loading: f('Brevon Harbour', 0.95, 1, 'Port of loading Brevon Harbour'),
+            port_of_discharge: f('Port Aldor', 0.95, 1, 'Port of discharge Port Aldor'),
+            shipment_date: f('2026-11-05', 0.90, 1, 'Shipped on board / dispatch date 05 Nov 2026', '05 Nov 2026'),
+            vessel: f('MV Coral Meridian', 0.95, 1, 'Vessel / carrier MV Coral Meridian'),
+            invoice_refs: f(['GF-INV-5521'], 0.96, 1, 'Commercial invoice ref. GF-INV-5521'),
+            goods_description: f('Urea fertiliser in bulk', 0.93, 1, 'Description of goods Urea fertiliser in bulk'),
+            quantity: f(100, 0.95, 1, 'Quantity 100 MT'),
+            unit: f('MT', 0.95, 1, 'Quantity 100 MT'),
+            gross_weight_kg: f(100250, 0.92, 1, 'Gross weight 100,250 kg')
+          }
+        }
+      ]
+    },
+
+    /* ======================= CASE-002 ======================= */
+    {
+      folder: 'CASE-002',
+      docs: [
+        {
+          file: 'doc_01.pdf', doc_type: 'APPLICATION', type_confidence: 0.97, fields: {
+            application_no: f('IA-APP-26-1102', 0.99, 1, 'Application no. IA-APP-26-1102'),
+            application_date: f('2026-11-19', 0.98, 1, 'Date of application 19 Nov 2026', '19 Nov 2026'),
+            customer_id: f('CUST-1003', 0.99, 1, 'Customer ID CUST-1003'),
+            applicant_name: f('Northgate Textiles Ltd', 0.99, 1, 'Applicant (legal name) Northgate Textiles Ltd'),
+            transaction_type: f('EXPORT_SALE', 0.99, 1, '[X] Export / sales financing'),
+            counterparties: f(['Marlowe Apparel Co.', 'Riverside Garments Ltd'], 0.97, 1, 'Counterparty (buyer / supplier) Marlowe Apparel Co.; Riverside Garments Ltd'),
+            invoice_numbers: f(['NT-24017', 'NT-24018', 'NT-24019'], 0.98, 1, 'Invoices to be financed NT-24017, NT-24018, NT-24019'),
+            requested_amount: f(190000, 0.98, 1, 'Amount requested USD 190,000.00'),
+            requested_currency: f('USD', 0.99, 1, 'Amount requested USD 190,000.00'),
+            requested_tenor_days: f(90, 0.97, 1, 'Tenor requested 90 days'),
+            goods_description: f('Combed cotton yarn', 0.96, 1, 'Goods Combed cotton yarn'),
+            signatory_name: f('Ravi Menon, Director', 0.95, 1, 'Authorised signatory Ravi Menon, Director'),
+            signed: f(true, 0.99, 1, 'Signature /signed/ · Company stamp [stamped]')
+          }
+        },
+        {
+          file: 'doc_02.pdf', doc_type: 'INVOICE', type_confidence: 0.96, fields: {
+            invoice_no: f('NT-24017', 0.99, 1, 'Invoice no. NT-24017'),
+            invoice_date: f('2026-10-28', 0.97, 1, 'Invoice date 28 Oct 2026', '28 Oct 2026'),
+            seller: f('Northgate Textiles Limited', 0.98, 1, 'Northgate Textiles Limited · 201 Loom Avenue'),
+            seller_country: f('Aldoria', 0.95, 1, '201 Loom Avenue, Northgate / Aldoria'),
+            buyer: f('Marlowe Apparel Co.', 0.98, 1, 'Bill to Marlowe Apparel Co.'),
+            buyer_country: f('Brevonia', 0.95, 1, '15 Fashion Row, Brevon / Brevonia'),
+            currency: f('EUR', 0.99, 1, 'Unit price (EUR) / TOTAL DUE (EUR)'),
+            po_ref: f(null, 0.88, 1, 'Your PO ref. -'),
+            incoterm: f('FOB Port Aldor', 0.94, 1, 'Incoterm FOB Port Aldor'),
+            lines: f([{ description: 'Combed cotton yarn Ne 30/1, ring-spun', qty: 20000, unit: 'KG', unit_price: 3.1, amount: 62000.0 }], 0.95, 1, '1 | Combed cotton yarn Ne 30/1, ring-spun | 20,000 | KG | 3.10 | 62,000.00'),
+            stated_subtotal: f(62000.0, 0.98, 1, 'Subtotal 62,000.00'),
+            freight: f(0.0, 0.9, 1, '—'),
+            tax: f(0.0, 0.95, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.9, 1, '—'),
+            stated_total: f(62000.0, 0.98, 1, 'TOTAL DUE (EUR) 62,000.00'),
+            payment_terms_days: f(90, 0.95, 1, 'Payment terms 90 days from invoice date'),
+            due_date: f('2027-01-26', 0.93, 1, 'Due date 26 Jan 2027', '26 Jan 2027')
+          }
+        },
+        {
+          file: 'doc_03.pdf', doc_type: 'INVOICE', type_confidence: 0.96, fields: {
+            invoice_no: f('NT-24018', 0.99, 1, 'Invoice no. NT-24018'),
+            invoice_date: f('2026-11-03', 0.97, 1, 'Invoice date 03 Nov 2026', '03 Nov 2026'),
+            seller: f('Northgate Textiles Ltd', 0.98, 1, 'Northgate Textiles Ltd · 201 Loom Avenue'),
+            seller_country: f('Aldoria', 0.95, 1, '201 Loom Avenue, Northgate / Aldoria'),
+            buyer: f('Marlowe Apparel Co.', 0.98, 1, 'Bill to Marlowe Apparel Co.'),
+            buyer_country: f('Brevonia', 0.95, 1, '15 Fashion Row, Brevon / Brevonia'),
+            currency: f('USD', 0.99, 1, 'Unit price (USD) / TOTAL DUE (USD)'),
+            po_ref: f(null, 0.88, 1, 'Your PO ref. -'),
+            incoterm: f('CFR Brevon Harbour', 0.94, 1, 'Incoterm CFR Brevon Harbour'),
+            lines: f([{ description: 'Combed cotton yarn Ne 40/1, compact', qty: 15000, unit: 'KG', unit_price: 3.3, amount: 49500.0 }], 0.95, 1, '1 | Combed cotton yarn Ne 40/1, compact | 15,000 | KG | 3.30 | 49,500.00'),
+            stated_subtotal: f(49500.0, 0.98, 1, 'Subtotal 49,500.00'),
+            freight: f(500.0, 0.95, 1, 'Freight 500.00'),
+            tax: f(0.0, 0.95, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.9, 1, '—'),
+            stated_total: f(50000.0, 0.98, 1, 'TOTAL DUE (USD) 50,000.00'),
+            payment_terms_days: f(60, 0.95, 1, 'Payment terms 60 days from invoice date'),
+            due_date: f('2027-01-02', 0.93, 1, 'Due date 02 Jan 2027', '02 Jan 2027')
+          }
+        },
+        {
+          file: 'doc_04.pdf', doc_type: 'INVOICE', type_confidence: 0.96, fields: {
+            invoice_no: f('NT-24019', 0.99, 1, 'Invoice no. NT-24019'),
+            invoice_date: f('2026-11-06', 0.97, 1, 'Invoice date 06 Nov 2026', '06 Nov 2026'),
+            seller: f('Northgate Textiles Ltd', 0.98, 1, 'Northgate Textiles Ltd · 201 Loom Avenue'),
+            seller_country: f('Aldoria', 0.95, 1, '201 Loom Avenue, Northgate / Aldoria'),
+            buyer: f('Riverside Garments Ltd', 0.98, 1, 'Bill to Riverside Garments Ltd'),
+            buyer_country: f('Brevonia', 0.95, 1, '9 River Walk, Brevon / Brevonia'),
+            currency: f('USD', 0.99, 1, 'Unit price (USD) / TOTAL DUE (USD)'),
+            po_ref: f('RG-PO-4471', 0.96, 1, 'Your PO ref. RG-PO-4471'),
+            incoterm: f('FOB Port Aldor', 0.94, 1, 'Incoterm FOB Port Aldor'),
+            lines: f([{ description: 'Combed cotton yarn Ne 30/1, ring-spun', qty: 30000, unit: 'KG', unit_price: 3.25, amount: 97500.0 }], 0.95, 1, '1 | Combed cotton yarn Ne 30/1, ring-spun | 30,000 | KG | 3.25 | 97,500.00'),
+            stated_subtotal: f(97500.0, 0.98, 1, 'Subtotal 97,500.00'),
+            freight: f(0.0, 0.9, 1, '—'),
+            tax: f(0.0, 0.95, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.9, 1, '—'),
+            stated_total: f(97500.0, 0.98, 1, 'TOTAL DUE (USD) 97,500.00'),
+            payment_terms_days: f(90, 0.95, 1, 'Payment terms 90 days from invoice date'),
+            due_date: f('2027-02-04', 0.93, 1, 'Due date 04 Feb 2027', '04 Feb 2027')
+          }
+        },
+        {
+          file: 'doc_05.pdf', doc_type: 'PURCHASE_ORDER', type_confidence: 0.95, fields: {
+            po_no: f('RG-PO-4471', 0.99, 1, 'PO no. RG-PO-4471'),
+            po_date: f('2026-10-20', 0.97, 1, 'PO date 20 Oct 2026', '20 Oct 2026'),
+            buyer: f('Riverside Garments Ltd', 0.98, 1, 'Riverside Garments Ltd · 9 River Walk'),
+            seller: f('Northgate Textiles Ltd', 0.98, 1, 'Supplier Northgate Textiles Ltd'),
+            currency: f('USD', 0.99, 1, 'Currency USD'),
+            lines: f([{ description: 'Cotton yarn Ne 30/1', qty: 30000, unit: 'KG', unit_price: 3.25, amount: 97500.0 }], 0.95, 1, '1 | Cotton yarn Ne 30/1 | 30,000 | KG | 3.25 | 97,500.00'),
+            total: f(97500.0, 0.97, 1, 'PO total: USD 97,500.00'),
+            delivery_terms: f('FOB Port Aldor, two lots acceptable', 0.92, 1, 'Delivery terms FOB Port Aldor, two lots acceptable')
+          }
+        },
+        {
+          file: 'doc_06.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.94, fields: {
+            doc_no: f('BL-ALD-55012', 0.98, 1, 'Document no. BL-ALD-55012'),
+            doc_kind: f('BILL_OF_LADING', 0.96, 1, 'BILL OF LADING'),
+            shipper: f('Northgate Textiles Ltd', 0.97, 1, 'Shipper Northgate Textiles Ltd'),
+            consignee: f('Marlowe Apparel Co.', 0.97, 1, 'Consignee Marlowe Apparel Co.'),
+            port_of_loading: f('Port Aldor', 0.95, 1, 'Port of loading Port Aldor'),
+            port_of_discharge: f('Brevon Harbour', 0.95, 1, 'Port of discharge Brevon Harbour'),
+            shipment_date: f('2026-10-30', 0.90, 1, 'Shipped on board 30 Oct 2026', '30 Oct 2026'),
+            vessel: f('MV Tern Island', 0.95, 1, 'Vessel / carrier MV Tern Island'),
+            invoice_refs: f(['NT-24017'], 0.96, 1, 'Commercial invoice ref. NT-24017'),
+            goods_description: f('Cotton yarn on cones, 400 bales', 0.93, 1, 'Description of goods Cotton yarn on cones, 400 bales'),
+            quantity: f(20000, 0.95, 1, 'Quantity 20,000 KG'),
+            unit: f('KG', 0.95, 1, 'Quantity 20,000 KG'),
+            gross_weight_kg: f(20800, 0.92, 1, 'Gross weight 20,800 kg')
+          }
+        },
+        {
+          file: 'doc_07.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.94, fields: {
+            doc_no: f('BL-ALD-55087', 0.98, 1, 'Document no. BL-ALD-55087'),
+            doc_kind: f('BILL_OF_LADING', 0.96, 1, 'BILL OF LADING'),
+            shipper: f('Northgate Textiles Ltd', 0.97, 1, 'Shipper Northgate Textiles Ltd'),
+            consignee: f('Marlowe Apparel Co.', 0.97, 1, 'Consignee Marlowe Apparel Co.'),
+            port_of_loading: f('Port Aldor', 0.95, 1, 'Port of loading Port Aldor'),
+            port_of_discharge: f('Brevon Harbour', 0.95, 1, 'Port of discharge Brevon Harbour'),
+            shipment_date: f('2026-11-04', 0.90, 1, 'Shipped on board 04 Nov 2026', '04 Nov 2026'),
+            vessel: f('MV Tern Island', 0.95, 1, 'Vessel / carrier MV Tern Island'),
+            invoice_refs: f(['NT-24018'], 0.96, 1, 'Commercial invoice ref. NT-24018'),
+            goods_description: f('Cotton yarn on cones, 300 bales', 0.93, 1, 'Description of goods Cotton yarn on cones, 300 bales'),
+            quantity: f(15000, 0.95, 1, 'Quantity 15,000 KG'),
+            unit: f('KG', 0.95, 1, 'Quantity 15,000 KG'),
+            gross_weight_kg: f(15600, 0.92, 1, 'Gross weight 15,600 kg')
+          }
+        },
+        {
+          file: 'doc_08.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.93, fields: {
+            doc_no: f('DN-NT-9031', 0.98, 1, 'Document no. DN-NT-9031'),
+            doc_kind: f('DELIVERY_NOTE', 0.95, 1, 'DELIVERY NOTE'),
+            shipper: f('Northgate Textiles Ltd', 0.97, 1, 'Shipper Northgate Textiles Ltd'),
+            consignee: f('Riverside Garments Ltd', 0.97, 1, 'Consignee Riverside Garments Ltd'),
+            port_of_loading: f('Port Aldor', 0.95, 1, 'Port of loading Port Aldor'),
+            port_of_discharge: f('Brevon Harbour', 0.95, 1, 'Port of discharge Brevon Harbour'),
+            shipment_date: f('2026-11-08', 0.90, 1, 'Shipped on board 08 Nov 2026', '08 Nov 2026'),
+            vessel: f('MV Sea Lark', 0.95, 1, 'Vessel / carrier MV Sea Lark'),
+            invoice_refs: f(['NT-24019'], 0.96, 1, 'Commercial invoice ref. NT-24019'),
+            goods_description: f('Cotton yarn, lot 1 of 2', 0.93, 1, 'Description of goods Cotton yarn, lot 1 of 2'),
+            quantity: f(18000, 0.95, 1, 'Quantity 18,000 KG'),
+            unit: f('KG', 0.95, 1, 'Quantity 18,000 KG'),
+            gross_weight_kg: f(18700, 0.92, 1, 'Gross weight 18,700 kg')
+          }
+        },
+        {
+          file: 'doc_09.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.93, fields: {
+            doc_no: f('DN-NT-9044', 0.98, 1, 'Document no. DN-NT-9044'),
+            doc_kind: f('DELIVERY_NOTE', 0.95, 1, 'DELIVERY NOTE'),
+            shipper: f('Northgate Textiles Ltd', 0.97, 1, 'Shipper Northgate Textiles Ltd'),
+            consignee: f('Riverside Garments Ltd', 0.97, 1, 'Consignee Riverside Garments Ltd'),
+            port_of_loading: f('Port Aldor', 0.95, 1, 'Port of loading Port Aldor'),
+            port_of_discharge: f('Brevon Harbour', 0.95, 1, 'Port of discharge Brevon Harbour'),
+            shipment_date: f('2026-11-12', 0.90, 1, 'Shipped on board 12 Nov 2026', '12 Nov 2026'),
+            vessel: f('MV Sea Lark', 0.95, 1, 'Vessel / carrier MV Sea Lark'),
+            invoice_refs: f(['NT-24019'], 0.96, 1, 'Commercial invoice ref. NT-24019'),
+            goods_description: f('Cotton yarn, lot 2 of 2', 0.93, 1, 'Description of goods Cotton yarn, lot 2 of 2'),
+            quantity: f(9000, 0.95, 1, 'Quantity 9,000 KG'),
+            unit: f('KG', 0.95, 1, 'Quantity 9,000 KG'),
+            gross_weight_kg: f(9350, 0.92, 1, 'Gross weight 9,350 kg')
+          }
+        },
+        {
+          file: 'doc_10.pdf', doc_type: 'UNKNOWN', type_confidence: 0.41, fields: {}
+        }
+      ]
+    },
+
+    /* ======================= CASE-003 ======================= */
+    {
+      folder: 'CASE-003',
+      docs: [
+        {
+          file: 'doc_01.pdf', doc_type: 'APPLICATION', type_confidence: 0.97, fields: {
+            application_no: f('IA-APP-26-1103', 0.99, 1, 'Application no. IA-APP-26-1103'),
+            application_date: f('2026-11-20', 0.98, 1, 'Date of application 20 Nov 2026', '20 Nov 2026'),
+            customer_id: f('CUST-1001', 0.99, 1, 'Customer ID CUST-1001'),
+            applicant_name: f('Sunfield Agro Supplies Ltd', 0.99, 1, 'Applicant (legal name) Sunfield Agro Supplies Ltd'),
+            transaction_type: f('IMPORT_PURCHASE', 0.99, 1, '[X] Import / purchase financing'),
+            counterparties: f(['Greenleaf Fertilisers Co.', 'Tidewater Grain Traders Ltd'], 0.97, 1, 'Counterparty Greenleaf Fertilisers Co.; Tidewater Grain Traders Ltd'),
+            invoice_numbers: f(['INV 2026/0042', 'TG-7781'], 0.96, 1, 'Invoices to be financed INV 2026/0042, TG-7781'),
+            requested_amount: f(170000, 0.98, 1, 'Amount requested USD 170,000.00'),
+            requested_currency: f('USD', 0.99, 1, 'Amount requested USD 170,000.00'),
+            requested_tenor_days: f(120, 0.97, 1, 'Tenor requested 120 days'),
+            goods_description: f('Urea fertiliser and milling wheat', 0.96, 1, 'Goods Urea fertiliser and milling wheat'),
+            signatory_name: f('Mei Tan, Finance Director', 0.95, 1, 'Authorised signatory Mei Tan, Finance Director'),
+            signed: f(true, 0.99, 1, 'Signature /signed/ · Company stamp [stamped]')
+          }
+        },
+        {
+          file: 'doc_02.pdf', doc_type: 'INVOICE', type_confidence: 0.96, fields: {
+            invoice_no: f('INV 2026/0042', 0.96, 1, 'Invoice no. INV 2026/0042', 'INV 2026/0042'),
+            invoice_date: f('2026-09-14', 0.97, 1, 'Invoice date 14 Sep 2026', '14 Sep 2026'),
+            seller: f('Greenleaf Fertilisers Co.', 0.98, 1, 'Greenleaf Fertilisers Co. · 88 Quay Street'),
+            seller_country: f('Brevonia', 0.95, 1, '88 Quay Street, Brevon / Brevonia'),
+            buyer: f('Sunfield Agro Supplies Ltd', 0.98, 1, 'Bill to Sunfield Agro Supplies Ltd'),
+            buyer_country: f('Aldoria', 0.95, 1, '12 Granary Road, Aldor City / Aldoria'),
+            currency: f('USD', 0.99, 1, 'Unit price (USD) / TOTAL DUE (USD)'),
+            po_ref: f('PO-SF-0871', 0.96, 1, 'Your PO ref. PO-SF-0871'),
+            incoterm: f('CFR Port Aldor', 0.94, 1, 'Incoterm CFR Port Aldor'),
+            lines: f([{ description: 'Granular urea fertiliser 46% N, bagged', qty: 150, unit: 'MT', unit_price: 410.0, amount: 61500.0 }], 0.95, 1, '1 | Granular urea fertiliser 46% N, bagged | 150 | MT | 410.00 | 61,500.00'),
+            stated_subtotal: f(61500.0, 0.98, 1, 'Subtotal 61,500.00'),
+            freight: f(0.0, 0.9, 1, '—'),
+            tax: f(0.0, 0.95, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.9, 1, '—'),
+            stated_total: f(61500.0, 0.98, 1, 'TOTAL DUE (USD) 61,500.00'),
+            payment_terms_days: f(90, 0.95, 1, 'Payment terms 90 days from invoice date'),
+            due_date: f('2026-12-13', 0.93, 1, 'Due date 13 Dec 2026', '13 Dec 2026')
+          }
+        },
+        {
+          file: 'doc_03.pdf', doc_type: 'INVOICE', type_confidence: 0.96, fields: {
+            invoice_no: f('TG-7781', 0.99, 1, 'Invoice no. TG-7781'),
+            invoice_date: f('2026-11-10', 0.97, 1, 'Invoice date 10 Nov 2026', '10 Nov 2026'),
+            seller: f('Tidewater Grain Traders Ltd', 0.98, 1, 'Tidewater Grain Traders Ltd · 4 Silo Lane'),
+            seller_country: f('Cassmere', 0.95, 1, '4 Silo Lane, Cassport / Cassmere'),
+            buyer: f('Sunfield Agro Supplies Ltd', 0.98, 1, 'Bill to Sunfield Agro Supplies Ltd'),
+            buyer_country: f('Aldoria', 0.95, 1, '12 Granary Road, Aldor City / Aldoria'),
+            currency: f('USD', 0.99, 1, 'Unit price (USD) / TOTAL DUE (USD)'),
+            po_ref: f('PO-SF-0934', 0.96, 1, 'Your PO ref. PO-SF-0934'),
+            incoterm: f('CFR Port Aldor', 0.94, 1, 'Incoterm CFR Port Aldor'),
+            lines: f([{ description: 'Milling wheat, protein 12.5%', qty: 400, unit: 'MT', unit_price: 395.0, amount: 158000.0 }], 0.95, 1, '1 | Milling wheat, protein 12.5% | 400 | MT | 395.00 | 158,000.00'),
+            stated_subtotal: f(158000.0, 0.98, 1, 'Subtotal 158,000.00'),
+            freight: f(0.0, 0.9, 1, '—'),
+            tax: f(0.0, 0.95, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.9, 1, '—'),
+            stated_total: f(158000.0, 0.98, 1, 'TOTAL DUE (USD) 158,000.00'),
+            payment_terms_days: f(90, 0.95, 1, 'Payment terms 90 days from invoice date'),
+            due_date: f('2027-02-08', 0.93, 1, 'Due date 08 Feb 2027', '08 Feb 2027')
+          }
+        },
+        {
+          file: 'doc_04.pdf', doc_type: 'PURCHASE_ORDER', type_confidence: 0.95, fields: {
+            po_no: f('PO-SF-0871', 0.99, 1, 'PO no. PO-SF-0871'),
+            po_date: f('2026-08-28', 0.97, 1, 'PO date 28 Aug 2026', '28 Aug 2026'),
+            buyer: f('Sunfield Agro Supplies Ltd', 0.98, 1, 'Sunfield Agro Supplies Ltd'),
+            seller: f('Greenleaf Fertilisers Co.', 0.98, 1, 'Supplier Greenleaf Fertilisers Co.'),
+            currency: f('USD', 0.99, 1, 'Currency USD'),
+            lines: f([{ description: 'Granular urea fertiliser, bagged', qty: 150, unit: 'MT', unit_price: 410.0, amount: 61500.0 }], 0.95, 1, '1 | Granular urea fertiliser, bagged | 150 | MT | 410.00 | 61,500.00'),
+            total: f(61500.0, 0.97, 1, 'PO total: USD 61,500.00'),
+            delivery_terms: f('CFR Port Aldor', 0.92, 1, 'Delivery terms CFR Port Aldor')
+          }
+        },
+        {
+          file: 'doc_05.pdf', doc_type: 'PURCHASE_ORDER', type_confidence: 0.95, fields: {
+            po_no: f('PO-SF-0934', 0.99, 1, 'PO no. PO-SF-0934'),
+            po_date: f('2026-10-25', 0.97, 1, 'PO date 25 Oct 2026', '25 Oct 2026'),
+            buyer: f('Sunfield Agro Supplies Ltd', 0.98, 1, 'Sunfield Agro Supplies Ltd'),
+            seller: f('Tidewater Grain Traders Ltd', 0.98, 1, 'Supplier Tidewater Grain Traders Ltd'),
+            currency: f('USD', 0.99, 1, 'Currency USD'),
+            lines: f([{ description: 'Milling wheat', qty: 400, unit: 'MT', unit_price: 395.0, amount: 158000.0 }], 0.95, 1, '1 | Milling wheat | 400 | MT | 395.00 | 158,000.00'),
+            total: f(158000.0, 0.97, 1, 'PO total: USD 158,000.00'),
+            delivery_terms: f('CFR Port Aldor', 0.92, 1, 'Delivery terms CFR Port Aldor')
+          }
+        },
+        {
+          file: 'doc_06.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.94, fields: {
+            doc_no: f('BL-BRV-771904', 0.98, 1, 'Document no. BL-BRV-771904'),
+            doc_kind: f('BILL_OF_LADING', 0.96, 1, 'BILL OF LADING'),
+            shipper: f('Greenleaf Fertilisers Co.', 0.97, 1, 'Shipper Greenleaf Fertilisers Co.'),
+            consignee: f('Sunfield Agro Supplies Ltd', 0.97, 1, 'Consignee Sunfield Agro Supplies Ltd'),
+            port_of_loading: f('Brevon Harbour', 0.95, 1, 'Port of loading Brevon Harbour'),
+            port_of_discharge: f('Port Aldor', 0.95, 1, 'Port of discharge Port Aldor'),
+            shipment_date: f('2026-09-18', 0.90, 1, 'Shipped on board 18 Sep 2026', '18 Sep 2026'),
+            vessel: f('MV Coral Meridian', 0.95, 1, 'Vessel / carrier MV Coral Meridian'),
+            invoice_refs: f(['INV 2026/0042'], 0.95, 1, 'Commercial invoice ref. INV 2026/0042'),
+            goods_description: f('Urea fertiliser, 3,000 bags', 0.93, 1, 'Description of goods Urea fertiliser, 3,000 bags'),
+            quantity: f(150, 0.95, 1, 'Quantity 150 MT'),
+            unit: f('MT', 0.95, 1, 'Quantity 150 MT'),
+            gross_weight_kg: f(150600, 0.92, 1, 'Gross weight 150,600 kg')
+          }
+        },
+        {
+          file: 'doc_07.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.94, fields: {
+            doc_no: f('BL-CAS-20211', 0.98, 1, 'Document no. BL-CAS-20211'),
+            doc_kind: f('BILL_OF_LADING', 0.96, 1, 'BILL OF LADING'),
+            shipper: f('Tidewater Grain Traders Ltd', 0.97, 1, 'Shipper Tidewater Grain Traders Ltd'),
+            consignee: f('Sunfield Agro Supplies Ltd', 0.97, 1, 'Consignee Sunfield Agro Supplies Ltd'),
+            port_of_loading: f('Cassport', 0.95, 1, 'Port of loading Cassport'),
+            port_of_discharge: f('Port Aldor', 0.95, 1, 'Port of discharge Port Aldor'),
+            shipment_date: f('2026-11-12', 0.90, 1, 'Shipped on board 12 Nov 2026', '12 Nov 2026'),
+            vessel: f('MV Northern Plain', 0.95, 1, 'Vessel / carrier MV Northern Plain'),
+            invoice_refs: f(['TG-7781'], 0.96, 1, 'Commercial invoice ref. TG-7781'),
+            goods_description: f('Milling wheat in bulk', 0.93, 1, 'Description of goods Milling wheat in bulk'),
+            quantity: f(400, 0.95, 1, 'Quantity 400 MT'),
+            unit: f('MT', 0.95, 1, 'Quantity 400 MT'),
+            gross_weight_kg: f(400900, 0.92, 1, 'Gross weight 400,900 kg')
+          }
+        }
+      ]
+    },
+
+    /* ======================= CASE-004 ======================= */
+    {
+      folder: 'CASE-004',
+      docs: [
+        {
+          file: 'doc_01.pdf', doc_type: 'APPLICATION', type_confidence: 0.97, fields: {
+            application_no: f('IA-APP-26-1104', 0.99, 1, 'Application no. IA-APP-26-1104'),
+            application_date: f('2026-11-19', 0.98, 1, 'Date of application 19 Nov 2026', '19 Nov 2026'),
+            customer_id: f('CUST-1002', 0.99, 1, 'Customer ID CUST-1002'),
+            applicant_name: f('Bluecrest Marine Parts Co.', 0.99, 1, 'Applicant (legal name) Bluecrest Marine Parts Co.'),
+            transaction_type: f('IMPORT_PURCHASE', 0.99, 1, '[X] Import / purchase financing'),
+            counterparties: f(['Ostrana Maritime Trading LLC'], 0.97, 1, 'Counterparty Ostrana Maritime Trading LLC'),
+            invoice_numbers: f(['OMT-2210'], 0.98, 1, 'Invoices to be financed OMT-2210'),
+            requested_amount: f(60000, 0.98, 1, 'Amount requested USD 60,000.00'),
+            requested_currency: f('USD', 0.99, 1, 'Amount requested USD 60,000.00'),
+            requested_tenor_days: f(90, 0.97, 1, 'Tenor requested 90 days'),
+            goods_description: f('Marine centrifugal pumps', 0.96, 1, 'Goods Marine centrifugal pumps'),
+            signatory_name: f('Tom Ashby, CFO', 0.95, 1, 'Authorised signatory Tom Ashby, CFO'),
+            signed: f(true, 0.99, 1, 'Signature /signed/ · Company stamp [stamped]')
+          }
+        },
+        {
+          file: 'doc_02.pdf', doc_type: 'INVOICE', type_confidence: 0.96, fields: {
+            invoice_no: f('OMT-2210', 0.99, 1, 'Invoice no. OMT-2210'),
+            invoice_date: f('2026-11-12', 0.97, 1, 'Invoice date 12 Nov 2026', '12 Nov 2026'),
+            seller: f('Ostrana Maritime Trading LLC', 0.98, 1, 'Ostrana Maritime Trading LLC · Pier 3, Veldra Bay'),
+            seller_country: f('Veldra', 0.95, 1, 'Pier 3, Veldra Bay / Veldra'),
+            buyer: f('Bluecrest Marine Parts Co.', 0.98, 1, 'Bill to Bluecrest Marine Parts Co.'),
+            buyer_country: f('Aldoria', 0.95, 1, 'Unit 7, Dockside Park, Aldor City / Aldoria'),
+            currency: f('USD', 0.99, 1, 'Unit price (USD) / TOTAL DUE (USD)'),
+            po_ref: f('BMP-PO-3320', 0.96, 1, 'Your PO ref. BMP-PO-3320'),
+            incoterm: f('CIF Port Aldor', 0.94, 1, 'Incoterm CIF Port Aldor'),
+            lines: f([{ description: 'Marine centrifugal pump, 50 m3/h, bronze impeller', qty: 40, unit: 'UNIT', unit_price: 1900.0, amount: 76000.0 }], 0.95, 1, '1 | Marine centrifugal pump, 50 m3/h, bronze impeller | 40 | UNIT | 1,900.00 | 76,000.00'),
+            stated_subtotal: f(76000.0, 0.98, 1, 'Subtotal 76,000.00'),
+            freight: f(2500.0, 0.96, 1, 'Freight 2,500.00'),
+            tax: f(0.0, 0.95, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.9, 1, '—'),
+            stated_total: f(78500.0, 0.98, 1, 'TOTAL DUE (USD) 78,500.00'),
+            payment_terms_days: f(90, 0.95, 1, 'Payment terms 90 days from invoice date'),
+            due_date: f('2027-02-10', 0.93, 1, 'Due date 10 Feb 2027', '10 Feb 2027')
+          }
+        },
+        {
+          file: 'doc_03.pdf', doc_type: 'PURCHASE_ORDER', type_confidence: 0.95, fields: {
+            po_no: f('BMP-PO-3320', 0.99, 1, 'PO no. BMP-PO-3320'),
+            po_date: f('2026-10-20', 0.97, 1, 'PO date 20 Oct 2026', '20 Oct 2026'),
+            buyer: f('Bluecrest Marine Parts Co.', 0.98, 1, 'Bluecrest Marine Parts Co.'),
+            seller: f('Ostrana Maritime Trading LLC', 0.98, 1, 'Supplier Ostrana Maritime Trading LLC'),
+            currency: f('USD', 0.99, 1, 'Currency USD'),
+            lines: f([{ description: 'Marine centrifugal pump 50 m3/h', qty: 40, unit: 'UNIT', unit_price: 1900.0, amount: 76000.0 }], 0.95, 1, '1 | Marine centrifugal pump 50 m3/h | 40 | UNIT | 1,900.00 | 76,000.00'),
+            total: f(76000.0, 0.97, 1, 'PO total: USD 76,000.00'),
+            delivery_terms: f('CIF Port Aldor', 0.92, 1, 'Delivery terms CIF Port Aldor')
+          }
+        },
+        {
+          file: 'doc_04.pdf', doc_type: 'TRANSPORT_DOCUMENT', type_confidence: 0.94, fields: {
+            doc_no: f('BL-VEL-30877', 0.98, 1, 'Document no. BL-VEL-30877'),
+            doc_kind: f('BILL_OF_LADING', 0.96, 1, 'BILL OF LADING'),
+            shipper: f('Ostrana Maritime Trading LLC', 0.97, 1, 'Shipper Ostrana Maritime Trading LLC'),
+            consignee: f('Bluecrest Marine Parts Co.', 0.97, 1, 'Consignee Bluecrest Marine Parts Co.'),
+            port_of_loading: f('Veldra Bay', 0.95, 1, 'Port of loading Veldra Bay'),
+            port_of_discharge: f('Port Aldor', 0.95, 1, 'Port of discharge Port Aldor'),
+            shipment_date: f('2026-11-14', 0.90, 1, 'Shipped on board 14 Nov 2026', '14 Nov 2026'),
+            vessel: f('MV Grey Petrel', 0.95, 1, 'Vessel / carrier MV Grey Petrel'),
+            invoice_refs: f(['OMT-2210'], 0.96, 1, 'Commercial invoice ref. OMT-2210'),
+            goods_description: f('Marine pumps, 40 crates', 0.93, 1, 'Description of goods Marine pumps, 40 crates'),
+            quantity: f(40, 0.95, 1, 'Quantity 40 UNIT'),
+            unit: f('UNIT', 0.95, 1, 'Quantity 40 UNIT'),
+            gross_weight_kg: f(12950, 0.92, 1, 'Gross weight 12,950 kg')
+          }
+        },
+        {
+          file: 'doc_05.pdf', doc_type: 'PACKING_LIST', type_confidence: 0.94, fields: {
+            pl_no: f('PL-OMT-2210', 0.98, 1, 'Packing list no. PL-OMT-2210'),
+            invoice_ref: f('OMT-2210', 0.96, 1, 'Invoice ref. OMT-2210'),
+            packages: f('40 wooden crates', 0.93, 1, 'Packages 40 wooden crates'),
+            quantity: f(40, 0.95, 1, 'Quantity 40 UNIT'),
+            unit: f('UNIT', 0.95, 1, 'Quantity 40 UNIT'),
+            net_weight_kg: f(11600, 0.92, 1, 'Net weight 11,600 kg'),
+            gross_weight_kg: f(12400, 0.92, 1, 'Gross weight 12,400 kg')
+          }
+        }
+      ]
+    },
+
+    /* ======================= CASE-005 ======================= */
+    {
+      folder: 'CASE-005',
+      docs: [
+        {
+          file: 'doc_01.pdf', doc_type: 'APPLICATION', type_confidence: 0.97, fields: {
+            application_no: f('IA-APP-26-1105', 0.99, 1, 'Application no. IA-APP-26-1105'),
+            application_date: f('2026-11-20', 0.98, 1, 'Date of application 20 Nov 2026', '20 Nov 2026'),
+            customer_id: f('CUST-1004', 0.99, 1, 'Customer ID CUST-1004'),
+            applicant_name: f('Pinecrest Electronics Ltd', 0.99, 1, 'Applicant (legal name) Pinecrest Electronics Ltd'),
+            transaction_type: f('IMPORT_PURCHASE', 0.99, 1, '[X] Import / purchase financing'),
+            counterparties: f(['Zentra Circuit Works Ltd'], 0.97, 1, 'Counterparty Zentra Circuit Works Ltd'),
+            invoice_numbers: f(['PE-3301', 'PE-3302'], 0.97, 1, 'Invoices to be financed PE-3301, PE-3302'),
+            requested_amount: f(40000, 0.98, 1, 'Amount requested USD 40,000.00'),
+            requested_currency: f('USD', 0.99, 1, 'Amount requested USD 40,000.00'),
+            requested_tenor_days: f(90, 0.97, 1, 'Tenor requested 90 days'),
+            goods_description: f('PCB assemblies', 0.96, 1, 'Goods PCB assemblies'),
+            signatory_name: f('Lena Ortiz, Owner', 0.95, 1, 'Authorised signatory Lena Ortiz, Owner'),
+            signed: f(true, 0.99, 1, 'Signature /signed/ · Company stamp [stamped]')
+          }
+        },
+        {
+          file: 'doc_02.png', doc_type: 'INVOICE', type_confidence: 0.72, fields: {
+            invoice_no: f('PE-3301', 0.68, 1, 'Invoice No.: PE-3301', 'PE-3301'),
+            invoice_date: f('2026-10-28', 0.61, 1, 'Date: 28/10/2026', '28/10/2026'),
+            seller: f('Zentra Circuit Works Ltd', 0.74, 1, 'Zentra Circuit Works Ltd · 55 Tech Boulevard'),
+            seller_country: f('Brevonia', 0.63, 1, 'Brevon / Brevonia'),
+            buyer: f('Pinecrest Electronics Ltd', 0.66, 1, 'Pinecrest Electronics Ltd'),
+            buyer_country: f('Aldoria', 0.58, 1, 'Aldor City / Aldoria'),
+            currency: f('USD', 0.71, 1, 'TOTAL (USD)'),
+            po_ref: f('PEL-PO-118', 0.58, 1, 'PO Ref: PEL-PO-118'),
+            incoterm: f('FCA Brevon', 0.55, 1, 'FCA Brevon'),
+            lines: f([{ description: 'PCB assembly, controller board', qty: 2000, unit: 'UNIT', unit_price: 12.0, amount: 24000.0 }], 0.55, 1, '2,000 UNIT @ 12.00 = 24,000.00'),
+            stated_subtotal: f(24000.0, 0.6, 1, 'Subtotal 24,000.00'),
+            freight: f(0.0, 0.5, 1, '—'),
+            tax: f(0.0, 0.55, 1, 'Tax 0.00'),
+            discount: f(0.0, 0.5, 1, '—'),
+            stated_total: f(24000.0, 0.6, 1, 'TOTAL (USD) 24,000.00'),
+            payment_terms_days: f(60, 0.52, 1, 'Terms: 60 days'),
+            due_date: f('2026-12-27', 0.5, 1, 'Due 27/12/2026', '27/12/2026')
+          }
+        },
+        {
+          file: 'doc_03.pdf', doc_type: 'PURCHASE_ORDER', type_confidence: 0.95, fields: {
+            po_no: f('PEL-PO-118', 0.99, 1, 'PO no. PEL-PO-118'),
+            po_date: f('2026-10-10', 0.97, 1, 'PO date 10 Oct 2026', '10 Oct 2026'),
+            buyer: f('Pinecrest Electronics Ltd', 0.98, 1, 'Pinecrest Electronics Ltd'),
+            seller: f('Zentra Circuit Works Ltd', 0.98, 1, 'Supplier Zentra Circuit Works Ltd'),
+            currency: f('USD', 0.99, 1, 'Currency USD'),
+            lines: f([
+              { description: 'PCB assembly, controller board', qty: 2000, unit: 'UNIT', unit_price: 12.0, amount: 24000.0 },
+              { description: 'PCB assembly, power board', qty: 500, unit: 'UNIT', unit_price: 12.5, amount: 6250.0 }
+            ], 0.95, 1, '1 | PCB assembly, controller board | 2,000 | UNIT | 12.00 | 24,000.00 / 2 | PCB assembly, power board | 500 | UNIT | 12.50 | 6,250.00'),
+            total: f(30250.0, 0.97, 1, 'PO total: USD 30,250.00'),
+            delivery_terms: f('FCA Brevon', 0.92, 1, 'Delivery terms FCA Brevon')
+          }
+        }
+      ]
+    }
+  ];
+
+  root.CASES = CASES;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ============================================================
+   Invoice Advance Desk — UI layer
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const E = window.Engine;
+  const CASES = window.CASES;
+  const REF = E.REF;
+  const STORE_KEY = 'iad-state-v3';
+
+  /* ---------- helpers ---------- */
+  const esc = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const money = (n) => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const int = (n) => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('en-US');
+  const pct = (n) => (n == null || isNaN(n)) ? '—' : (n * 100).toFixed(1) + '%';
+  const now = () => {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return REF.today + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  };
+
+  const FIELD_LABELS = {
+    application_no: '申请编号', application_date: '申请日期', customer_id: '客户号', applicant_name: '申请人',
+    transaction_type: '交易类型', counterparties: '交易对手', invoice_numbers: '拟融资发票', requested_amount: '申请金额',
+    requested_currency: '申请币种', requested_tenor_days: '申请期限', goods_description: '货物描述',
+    signatory_name: '签署人', signed: '已签署',
+    invoice_no: '发票号', invoice_date: '发票日期', seller: '卖方', seller_country: '卖方国别', buyer: '买方',
+    buyer_country: '买方国别', currency: '币种', po_ref: 'PO 引用', incoterm: '贸易术语', lines: '明细行',
+    stated_subtotal: '票面小计', freight: '运费', tax: '税', discount: '折扣', stated_total: '票面总额',
+    payment_terms_days: '账期（天）', due_date: '到期日',
+    po_no: 'PO 号', po_date: 'PO 日期', total: 'PO 总额', delivery_terms: '交货条款',
+    doc_no: '单据号', doc_kind: '单据类型', shipper: '发货人', consignee: '收货人',
+    port_of_loading: '装货港', port_of_discharge: '卸货港', shipment_date: '装运日', vessel: '船名',
+    invoice_refs: '发票引用', quantity: '数量', unit: '单位', gross_weight_kg: '毛重（kg）',
+    pl_no: '装箱单号', invoice_ref: '发票引用', packages: '件数', net_weight_kg: '净重（kg）'
+  };
+
+  const STATUS_CHIP = {
+    RECEIVED: 'mute', PROCESSING: 'mute', PROCESSING_FAILED: 'bad',
+    NEEDS_REVIEW: 'info', DOCS_REQUESTED: 'warn', COMPLIANCE_HOLD: 'warn',
+    PENDING_L1: 'info', PENDING_L2: 'info', PENDING_L3: 'info', APPROVED: 'ok', REJECTED: 'bad'
+  };
+  const SEV_CHIP = { CRITICAL: 'bad', MAJOR: 'warn', MINOR: 'mute' };
+  const SEV_LABEL = { CRITICAL: 'CRITICAL', MAJOR: 'MAJOR', MINOR: 'MINOR' };
+
+  const ROLE_LABEL = { OPS_OFFICER: '经办', TEAM_LEAD: 'L1', COMPLIANCE_OFFICER: '合规', OPS_MANAGER: 'L2', CREDIT_MANAGER: 'L3' };
+
+  function user(id) { return REF.users.find(u => u.user_id === id) || REF.users[0]; }
+  function hasRole(u, r) { return u.roles.indexOf(r) !== -1; }
+
+  /* ---------- state ---------- */
+  const RESULTS = {};
+  CASES.forEach(c => {
+    const r = E.evaluate(c);
+    r.flags.forEach((f, i) => { f.key = f.id + '#' + i; });
+    RESULTS[c.folder] = r;
+  });
+
+  function blankCase(r) {
+    return {
+      status: r.suggestedStatus,
+      submittedBy: null,
+      approvals: [],
+      acks: {},
+      overrides: {},
+      confirmed: {},
+      audit: [{
+        at: now(), by: '系统', action: '代理完成分类 · 抽取 · 核对',
+        comment: '状态 ' + r.suggestedStatus + ' · 路由建议 ' + r.route
+      }]
+    };
+  }
+
+  let state = { role: 'u-aisha', active: 'CASE-001', cases: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && saved.cases) state = saved;
+  } catch (e) { /* ignore */ }
+  CASES.forEach(c => {
+    if (!state.cases[c.folder]) state.cases[c.folder] = blankCase(RESULTS[c.folder]);
+    if (!state.cases[c.folder].audit) state.cases[c.folder].audit = [];
+  });
+  if (!RESULTS[state.active]) state.active = CASES[0].folder;
+
+  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+
+  function log(folder, action, comment) {
+    const c = state.cases[folder];
+    c.audit.unshift({ at: now(), by: user(state.role).name, action: action, comment: comment || '' });
+  }
+
+  /* ---------- derived ---------- */
+  function currentResult() { return RESULTS[state.active]; }
+  function currentCase() { return state.cases[state.active]; }
+
+  function blockers(folder) {
+    const r = RESULTS[folder], st = state.cases[folder], out = [];
+    r.flags.filter(f => f.severity === 'CRITICAL').forEach(f => {
+      out.push('CRITICAL 未解决：' + f.id + ' ' + f.message);
+    });
+    r.flags.filter(f => f.severity === 'MAJOR' && !f.gate && !st.acks[f.key]).forEach(f => {
+      out.push('MAJOR 未确认：' + f.id);
+    });
+    r.lowConf.forEach(lc => {
+      const k = lc.file + '.' + lc.field;
+      if (!st.confirmed[k] && !st.overrides[k]) out.push('关键字段待确认：' + (FIELD_LABELS[lc.field] || lc.field) + '（' + lc.file + '）');
+    });
+    return out;
+  }
+
+  /* ---------- render: queue ---------- */
+  function renderQueue() {
+    const el = document.getElementById('queueList');
+    el.innerHTML = CASES.map(c => {
+      const r = RESULTS[c.folder], st = state.cases[c.folder];
+      const bandChip = r.riskBand === 'HIGH' ? 'bad' : (r.riskBand === 'MEDIUM' ? 'warn' : 'ok');
+      return '<div class="qitem ' + (c.folder === state.active ? 'active' : '') + '" data-folder="' + c.folder + '">' +
+        '<div class="qitem-top"><span class="qitem-no">' + esc(r.applicationNo) + '</span>' +
+        '<span class="chip ' + (STATUS_CHIP[st.status] || 'mute') + '">' + st.status + '</span></div>' +
+        '<div class="qitem-name">' + esc(r.customerName || '—') + '</div>' +
+        '<div class="qitem-foot"><span class="qitem-amt">' + (r.advance ? money(r.advance) + ' <span>USD</span>' : '<span class="muted">—</span>') + '</span>' +
+        '<span class="chip ' + bandChip + '">' + r.riskBand + ' ' + r.riskScore + '</span></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------- render: cards ---------- */
+  function card(num, title, hint, body, note, wide) {
+    return '<section class="card' + (wide ? ' wide' : '') + '">' +
+      '<div class="card-head"><span class="card-num">' + num + '</span>' +
+      '<span class="card-title">' + title + '</span>' +
+      (hint ? '<span class="card-hint">' + hint + '</span>' : '') + '</div>' +
+      body + (note ? '<div class="card-note">' + note + '</div>' : '') + '</section>';
+  }
+
+  function fmtFieldValue(k, v) {
+    if (v == null || v === '') return '<span class="muted">—</span>';
+    if (k === 'lines') {
+      return v.map(l => esc(l.description) + ' · <span class="mono">' + int(l.qty) + ' ' + esc(l.unit) + ' × ' + money(l.unit_price) + ' = ' + money(l.amount) + '</span>').join('<br>');
+    }
+    if (Array.isArray(v)) return esc(v.join(' · '));
+    if (typeof v === 'boolean') return v ? '是' : '否';
+    if (k === 'signed') return v ? '是' : '否';
+    if (typeof v === 'number') {
+      if (/amount|total|subtotal|freight|tax|discount|unit_price|gross_weight_kg|net_weight_kg|quantity/.test(k)) return '<span class="mono">' + (Number.isInteger(v) ? int(v) : money(v)) + '</span>';
+      return '<span class="mono">' + int(v) + '</span>';
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return '<span class="mono">' + esc(v) + '</span>';
+    return esc(v);
+  }
+
+  function confCell(c) {
+    const cls = c < 0.8 ? 'low' : (c < 0.92 ? 'mid' : '');
+    return '<span class="conf ' + cls + '"><span class="conf-bar"><i style="width:' + Math.round(c * 100) + '%"></i></span>' + c.toFixed(2) + '</span>';
+  }
+
+  function renderDocs(r, st) {
+    const rows = r.docs.map(d => {
+      const isUnknown = d.doc_type === 'UNKNOWN';
+      return '<tr>' +
+        '<td class="mono tight">' + esc(d.file) + '</td>' +
+        '<td><span class="doc-type">' + d.doc_type + '</span></td>' +
+        '<td>' + confCell(d.type_confidence) + '</td>' +
+        '<td class="muted">' + (isUnknown ? '已忽略 · C00 MINOR' : (d.doc_type === 'APPLICATION' ? '建立案件' : '参与三角核对')) + '</td>' +
+        '</tr>';
+    }).join('');
+    return card('1', '单据分类', r.docs.length + ' 份文件',
+      '<table class="tbl"><thead><tr><th>文件</th><th>分类</th><th>类型置信度</th><th>处理</th></tr></thead><tbody>' + rows + '</tbody></table>',
+      '分类按文件内容判定，文件名 doc_NN 不含信息（FR-CL-01）。UNKNOWN 文件以 C00 MINOR 忽略。');
+  }
+
+  function renderFields(r, st) {
+    const blocks = r.docs.map(d => {
+      if (d.doc_type === 'UNKNOWN') return '';
+      const rows = Object.keys(d.fields).map(k => {
+        const f = d.fields[k];
+        const ovKey = d.file + '.' + k;
+        const ov = st.overrides[ovKey];
+        const isCritical = (CRIT_FIELDS[d.doc_type] || []).indexOf(k) !== -1;
+        const low = isCritical && f.confidence < 0.8;
+        const confirmed = st.confirmed[ovKey];
+        let valueCell = fmtFieldValue(k, ov ? ov.value : f.value);
+        if (ov) valueCell = '<span class="orig">' + fmtFieldValue(k, ov.original) + '</span> ' + fmtFieldValue(k, ov.value);
+        let rowCls = '';
+        if (ov) rowCls = 'corrected'; else if (low && !confirmed) rowCls = 'lowconf';
+        let action = '';
+        if (isCritical) {
+          if (ov) action = '<span class="chip info">已修正</span>';
+          else if (low && !confirmed) action = '<button class="btn sm" data-act="confirm-field" data-file="' + esc(d.file) + '" data-field="' + esc(k) + '">确认</button> ' +
+            '<button class="btn sm" data-act="correct" data-file="' + esc(d.file) + '" data-field="' + esc(k) + '">修正</button>';
+          else if (confirmed) action = '<span class="chip ok">已确认</span>';
+          else action = '<button class="btn sm" data-act="correct" data-file="' + esc(d.file) + '" data-field="' + esc(k) + '">修正</button>';
+        }
+        return '<tr class="' + rowCls + '">' +
+          '<td class="tight">' + esc(FIELD_LABELS[k] || k) + '</td>' +
+          '<td>' + valueCell + '</td>' +
+          '<td>' + confCell(f.confidence) + '</td>' +
+          '<td class="mono muted tight">p.' + f.page + '</td>' +
+          '<td class="src">' + esc(f.source_text) + '</td>' +
+          '<td class="tight">' + action + '</td></tr>';
+      }).join('');
+      return '<details class="doc-block"' + (d.doc_type === 'APPLICATION' ? ' open' : '') + '>' +
+        '<summary><span class="doc-file">' + esc(d.file) + '</span><span class="doc-type">' + d.doc_type + '</span>' +
+        '<span style="margin-left:auto">' + confCell(d.type_confidence) + '</span></summary>' +
+        '<div class="doc-body"><table class="tbl" style="table-layout:fixed">' +
+        '<colgroup><col style="width:13%"><col style="width:29%"><col style="width:12%"><col style="width:6%"><col style="width:28%"><col style="width:12%"></colgroup>' +
+        '<thead><tr><th>字段</th><th>值</th><th>置信度</th><th>页</th><th>原文证据</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '</details>';
+    }).join('');
+    return card('3', '字段抽取 · 证据链', '值 / 置信度 / 页码 / 原文',
+      blocks,
+      '关键字段置信度 < 0.80 高亮为待确认，须经办人确认或修正后方可提交（FR-EX-02）。修正保留原 AI 值（FR-EX-03）。', true);
+  }
+
+  const CRIT_FIELDS = {
+    APPLICATION: ['application_no', 'application_date', 'customer_id', 'applicant_name', 'transaction_type', 'invoice_numbers', 'requested_amount', 'requested_tenor_days'],
+    INVOICE: ['invoice_no', 'invoice_date', 'seller', 'buyer', 'currency', 'stated_total'],
+    PURCHASE_ORDER: ['po_no', 'po_date', 'total'],
+    TRANSPORT_DOCUMENT: ['doc_no', 'shipment_date', 'quantity', 'invoice_refs'],
+    PACKING_LIST: ['pl_no', 'gross_weight_kg']
+  };
+
+  function renderFlags(r, st) {
+    if (!r.flags.length) return card('2', '校验标记', '', '<div class="empty">全部核对通过，无标记。</div>', '规则 C01 / T01–T12 / D01–D02 / P01 / S01 / L01 均已执行。');
+    const items = r.flags.map(f => {
+      const ack = st.acks[f.key];
+      const gateKey = f.gate && f.file && f.field ? f.file + '.' + f.field : null;
+      const gateDone = gateKey && (st.confirmed[gateKey] || st.overrides[gateKey]);
+      let action = '';
+      if (gateKey) {
+        action = gateDone
+          ? '<span class="chip ok" style="margin-left:auto">已处理</span>'
+          : '<button class="btn sm" style="margin-left:auto" data-act="confirm-field" data-file="' + esc(f.file) + '" data-field="' + esc(f.field) + '">确认</button>' +
+            '<button class="btn sm" data-act="correct" data-file="' + esc(f.file) + '" data-field="' + esc(f.field) + '">修正</button>';
+      } else if (f.severity === 'MAJOR' && !ack) {
+        action = '<button class="btn sm" style="margin-left:auto" data-act="ack" data-key="' + esc(f.key) + '">确认并备注</button>';
+      }
+      return '<div class="flag">' +
+        '<span class="chip ' + (SEV_CHIP[f.severity] || 'mute') + '">' + SEV_LABEL[f.severity] + '</span>' +
+        '<div class="flag-main">' +
+        '<div class="flag-top"><span class="rule">' + esc(f.id) + '</span>' +
+        (f.invoice ? '<span class="chip ghost">' + esc(f.invoice) + '</span>' : '') +
+        (f.points ? '<span class="flag-pts">+' + f.points + '</span>' : '') +
+        action +
+        '</div>' +
+        '<div class="flag-msg">' + esc(f.message) + '</div>' +
+        '<div class="flag-ev">' + esc(f.evidence) + '</div>' +
+        (ack ? '<div class="acked">已确认 · ' + esc(ack.by) + ' · ' + esc(ack.comment) + '</div>' : '') +
+        '</div></div>';
+    }).join('');
+    const crit = r.flags.filter(f => f.severity === 'CRITICAL').length;
+    const major = r.flags.filter(f => f.severity === 'MAJOR').length;
+    return card('2', '校验标记', crit + ' CRITICAL · ' + major + ' MAJOR', items,
+      'CRITICAL 使发票不合格或阻断提交；MAJOR 计风险分并要求经办人备注确认（§7.4）。');
+  }
+
+  function renderEligible(r) {
+    const rows = r.invoices.map(i => {
+      const reason = i.ineligibleReason ? '<span class="chip bad">' + esc(i.ineligibleReason) + '</span>' : '<span class="muted">—</span>';
+      return '<tr>' +
+        '<td class="mono tight">' + esc(i.no) + '</td>' +
+        '<td class="num">' + money(i.valueUsed) + '<span class="muted"> ' + esc(i.currency) + '</span></td>' +
+        '<td class="num">' + money(i.usd) + '</td>' +
+        '<td class="num">' + i.shippedRatio.toFixed(2) + '</td>' +
+        '<td class="num"><b>' + money(i.eligibleUsd) + '</b></td>' +
+        '<td>' + reason + '</td></tr>';
+    }).join('');
+    return card('4', '逐票合格金额', 'USD',
+      '<table class="tbl" style="table-layout:fixed"><colgroup><col style="width:26%"><col style="width:20%"><col style="width:18%"><col style="width:9%"><col style="width:19%"><col style="width:8%"></colgroup>' +
+      '<thead><tr><th>发票</th><th class="num">采用值</th><th class="num">折 USD</th><th class="num">比率</th><th class="num">合格 USD</th><th>原因</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="trace" style="margin-top:10px">合计合格金额 <b>' + money(r.totalEligible) + ' USD</b>' +
+      (r.margin ? ' · 融资比例 <b>' + r.margin.toFixed(2) + '</b> → <span class="hl">' + money(r.eligibleTimesMargin) + '</span>' : '') + '</div>',
+      '采用值取 T04 复核结果；合格金额 = 折 USD × 发货比率，比率封顶 1.00，不合格发票计 0（FR-ADV-01～04）。');
+  }
+
+  function renderShipped(r) {
+    const rows = r.invoices.map(i => {
+      if (!i.contributing || !i.contributing.length) {
+        return '<tr><td class="mono tight">' + esc(i.no) + '</td><td colspan="3" class="muted">无运输单据引用该发票</td><td class="num">—</td></tr>';
+      }
+      const docs = i.contributing.map(c => '<span class="mono">' + esc(c.docNo) + '</span> ' + int(c.qty) + ' ' + esc(c.unit)).join('<br>');
+      const basis = (i.shippedBasis != null && i.invoicedBasis != null)
+        ? int(i.shippedBasis) + ' / ' + int(i.invoicedBasis) + ' ' + (i.basisUnit || '')
+        : '—';
+      return '<tr>' +
+        '<td class="mono tight">' + esc(i.no) + '</td>' +
+        '<td class="mono">' + basis + '</td>' +
+        '<td>' + docs + '</td>' +
+        '<td class="num">' + (i.shippedRatio * 100).toFixed(1) + '%</td></tr>';
+    }).join('');
+    return card('5', '发货 vs 开票数量', '',
+      '<table class="tbl"><thead><tr><th>发票</th><th>已发 / 开票</th><th>贡献单据</th><th class="num">比率</th></tr></thead><tbody>' + rows + '</tbody></table>',
+      'MT↔KG 按 1 MT = 1,000 KG 换算；< 98% 按比例折减合格金额，> 102% 封顶 1.00（T06）。');
+  }
+
+  function renderRisk(r) {
+    const parts = r.flags.filter(f => f.points > 0);
+    const list = parts.length
+      ? parts.map(f => '<div class="risk-part"><span>' + esc(f.id) + ' · ' + esc(f.message.slice(0, 34)) + (f.message.length > 34 ? '…' : '') + '</span><span>+' + f.points + '</span></div>').join('')
+      : '<div class="empty">无计分标记</div>';
+    const bandCls = r.riskBand === 'HIGH' ? 'bad' : (r.riskBand === 'MEDIUM' ? 'warn' : 'ok');
+    const scale = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((_, i) => {
+      const on = (r.riskBand === 'LOW' && i < 3) || (r.riskBand === 'MEDIUM' && i >= 3 && i < 6) || (r.riskBand === 'HIGH' && i >= 6);
+      const cls = on ? (r.riskBand === 'HIGH' ? 'on-high' : r.riskBand === 'MEDIUM' ? 'on-med' : 'on-low') : '';
+      return '<i class="' + cls + '"></i>';
+    }).join('');
+    return card('7', '风险分与档位', 'LOW 0–19 · MEDIUM 20–44 · HIGH 45+',
+      '<div class="risk-row"><div class="risk-score">' + r.riskScore + '</div>' +
+      '<div class="risk-meta"><span class="chip ' + bandCls + '">' + r.riskBand + '</span>' +
+      '<div class="risk-scale">' + scale + '</div></div></div>' +
+      '<div class="risk-parts">' + list + '</div>',
+      '风险分 = 各标记分值之和（approval_matrix.json）。MINOR 与观察名单匹配计 0。');
+  }
+
+  function renderAdvance(r) {
+    const zero = r.advance <= 0;
+    const cands = r.tenorCandidates.map(c => (c === r.tenorCandidates[0] ? '<b>' + c.value + '</b>' : c.value) + ' <span class="muted">(' + c.label + ')</span>').join(' · ');
+    return card('6', '垫款结论', 'binding cap 决定最终金额',
+      '<div class="metrics">' +
+      '<div class="metric"><div class="metric-k">未舍入</div><div class="metric-v">' + money(r.advanceRaw) + '</div><div class="metric-sub">USD</div></div>' +
+      '<div class="metric"><div class="metric-k">舍入后</div><div class="metric-v">' + (zero ? '—' : money(r.advance)) + '</div><div class="metric-sub">向下取整到百美元</div></div>' +
+      '<div class="metric"><div class="metric-k">期限 / 到期</div><div class="metric-v">' + (zero ? '—' : r.tenorDays + ' <small>天</small>') + '</div><div class="metric-sub">' + (zero ? '—' : r.maturityDate) + '</div></div>' +
+      '<div class="metric"><div class="metric-k">用信后利用率</div><div class="metric-v">' + r.utilisationAfter.toFixed(1) + '<small>%</small></div><div class="metric-sub">额度 ' + int(r.limit) + '</div></div>' +
+      '</div>' +
+      '<div class="trace">' +
+      'min( 申请 <b>' + money(r.requestedAmount) + '</b> ; 合格 <b>' + money(r.totalEligible) + '</b> × ' + r.margin.toFixed(2) + ' = <b>' + money(r.eligibleTimesMargin) + '</b> ; 可用 <b>' + money(r.available) + '</b> )<br>' +
+      '= <b>' + money(r.advanceRaw) + '</b> → 卡在 <span class="hl">' + esc(r.bindingCap) + '</span> → 取整 <span class="hl">' + (zero ? '—' : money(r.advance)) + '</span><br>' +
+      '期限 min( ' + cands + ' ) = <b>' + r.tenorDays + '</b> 天 → 到期 ' + (r.maturityDate || '—') +
+      '</div>',
+      '期限以申请日为起点，不用事件“今天”（FR-GR-01 / FR-ADV-07）。可用额度 = 额度 − 已用。', true);
+  }
+
+  function renderRoute(r, st) {
+    const routeChip = r.route === 'L1' ? 'info' : (r.route === 'DOCS_REQUESTED' ? 'warn' : 'bad');
+    return card('8', '路由 / 所需层级', '',
+      '<div class="route-line"><span class="route-big">' + esc(r.route) + '</span><span class="chip ' + routeChip + '">MUST</span></div>' +
+      '<div class="route-note" style="margin-bottom:9px">' + esc(r.routeReason) + '</div>' +
+      '<div class="kv"><span>当前状态</span><span>' + st.status + '</span></div>' +
+      '<div class="kv"><span>SHOULD 矩阵路径</span><span>' + esc(r.matrixRoute) + '</span></div>' +
+      '<div class="kv"><span>合规前置</span><span>' + (r.complianceHold ? '需要' : '不需要') + '</span></div>' +
+      (r.watchHit ? '<div class="kv"><span>名单命中</span><span>' + esc(r.watchHit.party) + ' · ' + r.watchHit.score.toFixed(2) + '</span></div>' : ''),
+      'route 是 results JSON 里的建议审批路径，与实时状态分离（§6.2）。MUST 层一律 L1。');
+  }
+
+  function renderNotes(r) {
+    const list = (r.specialInstructions || []);
+    const body = list.length
+      ? '<ul style="margin:0;padding-left:16px;font-size:12px">' + list.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>'
+      : '<div class="empty">该客户无 special_instructions</div>';
+    return card('9', '客户备注（仅展示）', r.customerId || '',
+      body,
+      'special_instructions 仅用于展示，不据此提标记、不改资格、不改路由（FR-GR-08）。');
+  }
+
+  function renderAssumptions() {
+    const items = [
+      ['A-01', '合格金额基数采用 T04 采用值（含运费），而非仅货值。', 'FR-ADV-02 字面要求「仅货品行小计，不含运费/税/折扣」，但 WE-001（44,200 含 1,200 运费）、WE-002（NT-24018 计 50,000 含 500 运费）、WE-003（78,500 含 2,500 运费）三例均按含运费总额计算。§10 验收要求复现 WE-001/WE-002，故以 worked example 为准。'],
+      ['A-02', 'T06 发货量 < 98% 按比例折减（MAJOR），不归零。', 'T06 条文写「CRITICAL，合格金额置 0」，但 FR-ADV-03 规定「× 发货比率」、WE-002 明确 NT-24019 按 90% 折减且记 MAJOR。三者冲突，取 worked example 与 FR-ADV-03 一致的解释。'],
+      ['A-03', '最终垫款向下取整到百美元（floor），而非四舍五入。', 'FR-GR-05 写「nearest 100」，但 WE-003 的 58,875 → 58,800 只有向下取整才成立（nearest 得 58,900）。三个 worked example 在 floor 下全部复现。']
+    ];
+    return card('10', '假设与规则冲突', 'ASSUMPTIONS.md',
+      '<div class="assump">' + items.map(a =>
+        '<div class="assump-item"><span class="assump-id">' + a[0] + '</span> ' + esc(a[1]) +
+        '<p>' + esc(a[2]) + '</p></div>').join('') + '</div>',
+      'FRS 要求把每一处有理由的偏离记入 ASSUMPTIONS.md；以上三处会直接改变 CASE-004 与 CASE-002 的数字。');
+  }
+
+  /* ---------- render: actions ---------- */
+  function renderActions(r, st) {
+    const u = user(state.role);
+    const isOfficer = hasRole(u, 'OPS_OFFICER');
+    const isL1 = hasRole(u, 'TEAM_LEAD');
+    const isCompliance = hasRole(u, 'COMPLIANCE_OFFICER');
+    const b = blockers(state.active);
+    const btns = [];
+
+    if (st.status === 'NEEDS_REVIEW') {
+      if (isOfficer) {
+        btns.push('<button class="btn primary" data-act="submit"' + (b.length ? ' disabled' : '') + '>提交审批</button>');
+        btns.push('<button class="btn bad" data-act="reject">拒绝案件</button>');
+      } else {
+        btns.push('<span class="muted">等待经办人复核</span>');
+      }
+    } else if (st.status === 'PENDING_L1') {
+      if (isL1) {
+        if (st.submittedBy === u.user_id) {
+          btns.push('<button class="btn ok" disabled>批准</button>');
+          btns.push('<span class="blockers"><b>经办人不得审批本人提交的案件</b>（FR-OF-02）</span>');
+        } else {
+          btns.push('<button class="btn ok" data-act="approve">批准</button>');
+        }
+        btns.push('<button class="btn bad" data-act="reject">拒绝</button>');
+        btns.push('<button class="btn" data-act="return">退回经办人</button>');
+      } else {
+        btns.push('<span class="muted">等待 L1 团队主管审批</span>');
+      }
+    } else if (st.status === 'COMPLIANCE_HOLD') {
+      if (isCompliance) {
+        btns.push('<button class="btn primary" data-act="clear-hold">合规放行</button>');
+        btns.push('<button class="btn bad" data-act="reject">确认拒绝</button>');
+      } else {
+        btns.push('<span class="muted">等待合规官放行（名单/高风险国别）</span>');
+      }
+    } else if (st.status === 'DOCS_REQUESTED') {
+      btns.push('<span class="muted">已向申请人索取缺失单据，等待补件</span>');
+      if (isOfficer) btns.push('<button class="btn bad" data-act="reject">拒绝案件</button>');
+    } else if (st.status === 'APPROVED' || st.status === 'REJECTED') {
+      btns.push('<span class="chip ' + (st.status === 'APPROVED' ? 'ok' : 'bad') + '">终态 · ' + st.status + '</span>');
+    }
+
+    const blockerHtml = (st.status === 'NEEDS_REVIEW' && b.length)
+      ? '<div class="blockers">提交受阻 ' + b.length + ' 项：<b>' + esc(b[0]) + '</b>' + (b.length > 1 ? ' 等' : '') + '</div>'
+      : '';
+
+    return '<div class="actions">' +
+      '<span class="actions-role">以 <b>' + esc(u.name) + '</b> 操作 · ' + u.roles.map(x => ROLE_LABEL[x] || x).join(' / ') + '</span>' +
+      btns.join('') +
+      '<span class="actions-spacer"></span>' +
+      '<button class="btn" data-act="export">导出 results.json</button>' +
+      blockerHtml +
+      '</div>';
+  }
+
+  /* ---------- render: audit ---------- */
+  function renderAudit() {
+    const st = currentCase();
+    const el = document.getElementById('auditList');
+    if (!st.audit.length) { el.innerHTML = '<div class="audit-empty">暂无记录</div>'; return; }
+    el.innerHTML = st.audit.map(a =>
+      '<div class="audit-item"><div class="audit-top"><span class="audit-act">' + esc(a.action) + '</span>' +
+      '<span class="audit-time">' + esc(a.at.slice(5, 16)) + '</span></div>' +
+      '<div class="audit-who">' + esc(a.by) + '</div>' +
+      (a.comment ? '<div class="audit-cmt">' + esc(a.comment) + '</div>' : '') + '</div>'
+    ).join('');
+  }
+
+  /* ---------- render: main ---------- */
+  function renderStage() {
+    const r = currentResult(), st = currentCase();
+    const bandChip = r.riskBand === 'HIGH' ? 'bad' : (r.riskBand === 'MEDIUM' ? 'warn' : 'ok');
+    const head = '<div class="case-head"><div class="case-title">' +
+      '<div class="case-kicker">' + esc(state.active) + ' · ' + esc(r.applicationNo) + '</div>' +
+      '<h1>' + esc(r.customerName || '—') + '</h1>' +
+      '<p>' + (r.txType === 'EXPORT_SALE' ? '出口销售融资' : '进口采购融资') + ' · 申请日 <span class="mono">' + esc(r.applicationDate) + '</span> · 申请 <span class="mono">' + money(r.requestedAmount) + ' USD</span> · 期限 <span class="mono">' + r.requestedTenor + ' 天</span></p>' +
+      '</div><div class="case-head-right">' +
+      '<span class="chip ' + (STATUS_CHIP[st.status] || 'mute') + '">' + st.status + '</span>' +
+      '<span class="chip ' + bandChip + '">' + r.riskBand + '</span>' +
+      '</div></div>';
+
+    const grid = '<div class="grid">' +
+      renderDocs(r, st) + renderFlags(r, st) + renderFields(r, st) +
+      renderEligible(r) + renderShipped(r) + renderAdvance(r) +
+      renderRisk(r) + renderRoute(r, st) + renderNotes(r) + renderAssumptions() +
+      '</div>';
+
+    document.getElementById('stage').innerHTML = head + grid + renderActions(r, st);
+  }
+
+  function renderAll() {
+    renderQueue();
+    renderStage();
+    renderAudit();
+    const u = user(state.role);
+    document.getElementById('roleSelect').value = state.role;
+    document.getElementById('roleTag').textContent = u.roles.map(x => ROLE_LABEL[x] || x).join(' / ');
+  }
+
+  /* ---------- modal ---------- */
+  function modal(opts) {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = '<div class="modal"><h3>' + esc(opts.title) + '</h3>' +
+      (opts.sub ? '<p class="modal-sub">' + opts.sub + '</p>' : '') +
+      (opts.original ? '<div class="orig-box">原 AI 值：<b>' + esc(opts.original) + '</b></div>' : '') +
+      opts.fields.map((f, i) =>
+        '<div class="modal-row"><label>' + esc(f.label) + '</label>' +
+        (f.type === 'textarea'
+          ? '<textarea id="mf' + i + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(f.value || '') + '</textarea>'
+          : '<input type="text" id="mf' + i + '" style="width:100%" value="' + esc(f.value || '') + '">') +
+        (f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '') + '</div>').join('') +
+      '<div class="modal-actions"><button class="btn" data-m="cancel">取消</button>' +
+      '<button class="btn primary" data-m="ok">' + esc(opts.okLabel || '确认') + '</button></div></div>';
+    document.body.appendChild(back);
+    const close = () => back.remove();
+    back.addEventListener('click', (e) => {
+      if (e.target === back || e.target.getAttribute('data-m') === 'cancel') close();
+      if (e.target.getAttribute('data-m') === 'ok') {
+        const vals = opts.fields.map((_, i) => document.getElementById('mf' + i).value.trim());
+        if (opts.requireIndex != null && !vals[opts.requireIndex]) {
+          document.getElementById('mf' + opts.requireIndex).focus();
+          return;
+        }
+        close();
+        opts.onOk(vals);
+      }
+    });
+    setTimeout(() => { const i = document.getElementById('mf0'); if (i) i.focus(); }, 30);
+  }
+
+  /* ---------- actions ---------- */
+  function doSubmit() {
+    const r = currentResult(), st = currentCase();
+    if (blockers(state.active).length) return;
+    const u = user(state.role);
+    st.status = 'PENDING_L1';
+    st.submittedBy = u.user_id;
+    st.approvals = [];
+    log(state.active, '经办人提交审批', '状态 NEEDS_REVIEW → PENDING_L1 · 建议垫款 ' + money(r.advance) + ' USD · 路由 ' + r.route);
+    save(); renderAll();
+  }
+
+  function doApprove() {
+    const r = currentResult(), st = currentCase();
+    const u = user(state.role);
+    if (st.submittedBy === u.user_id) return;
+    modal({
+      title: '批准案件',
+      sub: '垫款 <b>' + money(r.advance) + ' USD</b> · 期限 ' + r.tenorDays + ' 天 · 到期 ' + r.maturityDate + ' · 风险 ' + r.riskScore + ' ' + r.riskBand,
+      fields: [{ label: '审批意见（可选）', type: 'textarea', placeholder: '同意，按建议条件放款' }],
+      okLabel: '批准',
+      onOk: (v) => {
+        st.status = 'APPROVED';
+        st.approvals.push({ level: 'L1', by: u.user_id, name: u.name, action: 'APPROVE', comment: v[0] || '', at: now() });
+        log(state.active, 'L1 批准', (v[0] || '无意见') + ' · 状态 PENDING_L1 → APPROVED');
+        save(); renderAll();
+      }
+    });
+  }
+
+  function doReject() {
+    const r = currentResult(), st = currentCase();
+    const u = user(state.role);
+    modal({
+      title: '拒绝案件',
+      sub: '拒绝为终态，案件不可再推进。',
+      fields: [{ label: '拒绝原因（必填）', type: 'textarea', placeholder: '例如：发票重复融资，不可豁免' }],
+      requireIndex: 0, okLabel: '确认拒绝',
+      onOk: (v) => {
+        const from = st.status;
+        st.status = 'REJECTED';
+        st.approvals.push({ level: from === 'PENDING_L1' ? 'L1' : 'OFFICER', by: u.user_id, name: u.name, action: 'REJECT', comment: v[0], at: now() });
+        log(state.active, '拒绝', v[0] + ' · 状态 ' + from + ' → REJECTED');
+        save(); renderAll();
+      }
+    });
+  }
+
+  function doReturn() {
+    const st = currentCase();
+    const u = user(state.role);
+    modal({
+      title: '退回经办人',
+      sub: '退回将清空已给出的审批意见，状态回到 NEEDS_REVIEW（FR-AP-02）。',
+      fields: [{ label: '退回原因（必填）', type: 'textarea', placeholder: '例如：请补充运输单据并复核发货数量' }],
+      requireIndex: 0, okLabel: '退回',
+      onOk: (v) => {
+        st.status = 'NEEDS_REVIEW';
+        st.approvals = [];
+        st.submittedBy = null;
+        log(state.active, 'L1 退回', v[0] + ' · 审批记录已清空 · 状态 PENDING_L1 → NEEDS_REVIEW');
+        save(); renderAll();
+      }
+    });
+  }
+
+  function doClearHold() {
+    const st = currentCase();
+    const u = user(state.role);
+    modal({
+      title: '合规放行',
+      sub: '放行后案件回到经办人复核队列，再进入 L1。',
+      fields: [{ label: '合规意见（必填）', type: 'textarea', placeholder: '已完成加强尽职调查，无实质命中' }],
+      requireIndex: 0, okLabel: '放行',
+      onOk: (v) => {
+        st.status = 'NEEDS_REVIEW';
+        log(state.active, '合规放行', v[0] + ' · 状态 COMPLIANCE_HOLD → NEEDS_REVIEW');
+        save(); renderAll();
+      }
+    });
+  }
+
+  function doAck(key) {
+    const r = currentResult(), st = currentCase();
+    const f = r.flags.find(x => x.key === key);
+    if (!f) return;
+    const u = user(state.role);
+    modal({
+      title: '确认 MAJOR 标记',
+      sub: esc(f.id) + ' · ' + esc(f.message),
+      fields: [{ label: '确认备注（必填）', type: 'textarea', placeholder: '说明已核实的事实与处理方式' }],
+      requireIndex: 0, okLabel: '确认',
+      onOk: (v) => {
+        st.acks[key] = { by: u.name, comment: v[0], at: now() };
+        log(state.active, '确认标记 ' + f.id, v[0]);
+        save(); renderAll();
+      }
+    });
+  }
+
+  function doConfirmField(file, field) {
+    const st = currentCase();
+    const r = currentResult();
+    const lc = r.lowConf.find(x => x.file === file && x.field === field);
+    const u = user(state.role);
+    modal({
+      title: '确认关键字段',
+      sub: esc(file) + ' · ' + esc(FIELD_LABELS[field] || field),
+      original: lc ? String(lc.value) : '',
+      fields: [{ label: '确认备注（可选）', type: 'textarea', placeholder: '已对照扫描件人工核对' }],
+      okLabel: '确认无误',
+      onOk: (v) => {
+        st.confirmed[file + '.' + field] = { by: u.name, at: now(), comment: v[0] || '' };
+        log(state.active, '确认字段 ' + (FIELD_LABELS[field] || field), (v[0] || '确认无误') + ' · ' + file);
+        save(); renderAll();
+      }
+    });
+  }
+
+  function doCorrect(file, field) {
+    const st = currentCase();
+    const r = currentResult();
+    const doc = r.docs.find(d => d.file === file);
+    const f = doc.fields[field];
+    const u = user(state.role);
+    const key = file + '.' + field;
+    const existing = st.overrides[key];
+    modal({
+      title: '修正字段',
+      sub: esc(file) + ' · ' + esc(FIELD_LABELS[field] || field) + ' · 原值不会被覆盖（FR-EX-03）',
+      original: String(existing ? existing.original : f.value),
+      fields: [
+        { label: '修正后的值', value: existing ? String(existing.value) : String(f.value) },
+        { label: '修正理由（必填）', type: 'textarea', placeholder: '例如：扫描件字迹模糊，按合同金额修正' }
+      ],
+      requireIndex: 1, okLabel: '保存修正',
+      onOk: (v) => {
+        st.overrides[key] = {
+          original: existing ? existing.original : f.value,
+          value: v[0], reason: v[1], by: u.name, at: now()
+        };
+        log(state.active, '修正字段 ' + (FIELD_LABELS[field] || field), '原值 ' + (existing ? existing.original : f.value) + ' → ' + v[0] + ' · ' + v[1]);
+        save(); renderAll();
+      }
+    });
+  }
+
+  function doExport() {
+    const r = currentResult(), st = currentCase();
+    const out = {
+      application_no: r.applicationNo,
+      route: r.route,
+      advance_usd: r.advance,
+      advance_before_rounding_usd: r.advanceRaw,
+      binding_cap: r.bindingCap,
+      eligible_value_usd: r.totalEligible,
+      tenor_days: r.tenorDays,
+      maturity_date: r.maturityDate,
+      risk_score: r.riskScore,
+      risk_band: r.riskBand,
+      levels: r.matrixLevels,
+      flags: r.flags.map(f => ({ rule: f.id, severity: f.severity, points: f.points || 0, message: f.message })),
+      status: st.status,
+      invoices: r.invoices.map(i => ({ invoice_no: i.no, value_used_usd: i.valueUsed, shipped_ratio: +i.shippedRatio.toFixed(4), eligible_usd: i.eligibleUsd, ineligible_reason: i.ineligibleReason }))
+    };
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = r.applicationNo + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act]');
+    if (t) {
+      const act = t.getAttribute('data-act');
+      if (act === 'submit') doSubmit();
+      else if (act === 'approve') doApprove();
+      else if (act === 'reject') doReject();
+      else if (act === 'return') doReturn();
+      else if (act === 'clear-hold') doClearHold();
+      else if (act === 'ack') doAck(t.getAttribute('data-key'));
+      else if (act === 'confirm-field') doConfirmField(t.getAttribute('data-file'), t.getAttribute('data-field'));
+      else if (act === 'correct') doCorrect(t.getAttribute('data-file'), t.getAttribute('data-field'));
+      else if (act === 'export') doExport();
+      else if (act === 'reset') {
+        if (confirm('重置所有案件状态与审批记录？')) {
+          localStorage.removeItem(STORE_KEY);
+          location.reload();
+        }
+      }
+      return;
+    }
+    const q = e.target.closest('.qitem');
+    if (q) {
+      state.active = q.getAttribute('data-folder');
+      save(); renderAll();
+    }
+  });
+
+  document.getElementById('roleSelect').addEventListener('change', (e) => {
+    state.role = e.target.value;
+    save(); renderAll();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (confirm('重置所有案件状态与审批记录？')) {
+      localStorage.removeItem(STORE_KEY);
+      location.reload();
+    }
+  });
+
+  document.getElementById('roleSelect').innerHTML = REF.users.map(u =>
+    '<option value="' + u.user_id + '">' + esc(u.name) + ' — ' + u.roles.map(r => ROLE_LABEL[r] || r).join(' / ') + '</option>'
+  ).join('');
+
+  renderAll();
+})();
+
+</script>
+</body>
+</html>

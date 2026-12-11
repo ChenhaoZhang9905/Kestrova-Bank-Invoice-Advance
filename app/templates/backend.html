@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Backend API · Kestrova Invoice Advance Desk{% endblock %}
+{% block topbar_kicker %}INTEGRATION{% endblock %}
+{% block topbar_title %}Backend API · live check{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">UI :8000 → API :8001 · SERVER-SIDE HTTP</p>
+    <h1>Frontend and backend, connected</h1>
+    <p class="lede">This page is served by the UI prototype and calls the FastAPI service over HTTP. It reads health, readiness, the seeded case list and the FRS results JSON, and can forward one document to the real Alibaba Cloud extraction endpoint.</p>
+  </div>
+  <div class="hero-actions">
+    <span class="chip {{ 'bad' if backend_error else 'ok' }}">{{ 'OFFLINE' if backend_error else 'CONNECTED' }}</span>
+    <div class="hero-note">
+      <span class="pulse"></span>
+      <div>
+        <strong class="mono">{{ backend_base }}</strong>
+        <p>Override with <code>BACKEND_BASE_URL</code> to point this UI at a deployed API.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if backend_error %}
+<div class="flash err">{{ backend_error }}. Start the backend with <code>.venv/Scripts/python.exe run_backend.py</code>, then reload this page.</div>
+{% elif request_error %}
+<div class="flash err">{{ request_error }}</div>
+{% endif %}
+
+<div class="stat-grid">
+  <div class="stat {{ 'slate' if backend_error else 'navy' }}">
+    <span class="stat-label">API reachability</span>
+    <span class="stat-value small">{{ 'unreachable' if backend_error else (health.status if health else '—') }}</span>
+    <span class="stat-foot">{{ backend_base }}</span>
+  </div>
+  <div class="stat {{ 'amber' if readiness_code != 200 else 'blue' }}">
+    <span class="stat-label">Readiness</span>
+    <span class="stat-value small">{{ readiness.status if readiness else '—' }}</span>
+    <span class="stat-foot">HTTP {{ readiness_code if readiness_code else '—' }}</span>
+  </div>
+  <div class="stat blue">
+    <span class="stat-label">Cases from API</span>
+    <span class="stat-value">{{ cases_total }}</span>
+    <span class="stat-foot">{{ cases|length }} listed · GET /api/v1/cases</span>
+  </div>
+  <div class="stat slate">
+    <span class="stat-label">Text model</span>
+    <span class="stat-value small">{{ health.text_model if health else '—' }}</span>
+    <span class="stat-foot">{{ health.region if health else 'region unknown' }}</span>
+  </div>
+  <div class="stat slate">
+    <span class="stat-label">OCR model</span>
+    <span class="stat-value small">{{ health.ocr_model if health else '—' }}</span>
+    <span class="stat-foot">{{ 'configured' if health and health.ocr_configured else 'not configured' }}</span>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Health &amp; configuration</h2>
+      <p class="muted">GET /api/v1/health and /api/v1/readiness. The backend returns status booleans and model names, never secrets.</p>
+    </div>
+    <a class="text-link" href="{{ backend_base }}/docs" target="_blank" rel="noreferrer">OpenAPI docs ↗</a>
+  </div>
+
+  {% if health %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Check</th><th>Value</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Service</td>
+          <td class="mono">{{ health.status }} · v{{ health.version }}</td>
+          <td class="small muted">environment {{ health.environment }}</td>
+        </tr>
+        <tr>
+          <td>Model credentials</td>
+          <td><span class="chip {{ 'ok' if health.model_configured else 'bad' }}">{{ 'configured' if health.model_configured else 'missing' }}</span></td>
+          <td class="small muted">DASHSCOPE_API_KEY / APIKey</td>
+        </tr>
+        <tr>
+          <td>OCR endpoint</td>
+          <td><span class="chip {{ 'ok' if health.ocr_configured else 'bad' }}">{{ 'configured' if health.ocr_configured else 'missing' }}</span></td>
+          <td class="small muted">native DashScope multimodal endpoint</td>
+        </tr>
+        <tr>
+          <td>Workspace</td>
+          <td><span class="chip {{ 'ok' if health.workspace_configured else 'warn' }}">{{ 'configured' if health.workspace_configured else 'not set' }}</span></td>
+          <td class="small muted">host <span class="mono">{{ health.base_url_host }}</span></td>
+        </tr>
+        <tr>
+          <td>Region</td>
+          <td class="mono">{{ health.region }}</td>
+          <td class="small muted">normalised from the console region label</td>
+        </tr>
+        <tr>
+          <td>Models</td>
+          <td class="mono small">{{ health.text_model }} · {{ health.vision_model }} · {{ health.ocr_model }}</td>
+          <td class="small muted">text · vision fallback · OCR</td>
+        </tr>
+        <tr>
+          <td>DocMind</td>
+          <td><span class="chip {{ 'ok' if health.docmind_configured else 'warn' }}">{{ 'configured' if health.docmind_configured else 'not wired' }}</span></td>
+          <td class="small muted">adapter is the next extraction step</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Health data is unavailable while the backend is offline.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Cases read from the backend</h2>
+      <p class="muted">GET /api/v1/cases — the same seeded read model the UI uses, fetched over HTTP and rendered from the API response.</p>
+    </div>
+    <span class="muted mono">{{ cases_total }} TOTAL</span>
+  </div>
+
+  {% if cases %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Application</th><th>Status</th><th>Route</th><th class="num">Advance (USD)</th><th>Risk</th><th>Results</th></tr></thead>
+      <tbody>
+        {% for c in cases %}
+        <tr>
+          <td><strong class="mono">{{ c.application_no }}</strong><span class="sub">{{ c.customer_name }}</span></td>
+          <td><span class="status status-{{ c.status|lower|replace('_','-') }}">{{ c.status|replace('_',' ') }}</span></td>
+          <td class="mono small">{{ c.route }}</td>
+          <td class="num mono">{{ c.advance_usd|money }}</td>
+          <td><span class="pill risk-{{ c.risk_band|lower }}">{{ c.risk_band }}</span></td>
+          <td><a class="text-link" href="/backend?case={{ c.application_no }}#results">view JSON</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No cases returned. Check that the backend has started and the seeded read model loaded.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="results">
+  <div class="panel-head">
+    <div>
+      <h2>Results JSON</h2>
+      <p class="muted">
+        {% if selected_case %}
+        GET /api/v1/cases/{{ selected_case }}/results
+        {% else %}
+        Select a case above to load its FRS result JSON from the backend.
+        {% endif %}
+      </p>
+    </div>
+    {% if selected_case %}
+    <a class="text-link" href="{{ backend_base }}/api/v1/cases/{{ selected_case }}/results" target="_blank" rel="noreferrer">raw JSON ↗</a>
+    {% endif %}
+  </div>
+
+  {% if results %}
+  <pre class="json-view tall">{{ results|tojson(indent=2) }}</pre>
+  {% elif selected_case %}
+  <p class="muted">No results returned (HTTP {{ results_status if results_status else '—' }}).</p>
+  {% else %}
+  <p class="muted">The result payload is the FRS minimum field set: route, advance, eligible value, tenor, maturity, risk, levels and flags.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="extraction">
+  <div class="panel-head">
+    <div>
+      <h2>Live extraction test</h2>
+      <p class="muted">The UI forwards the file to POST /api/v1/extractions. The backend extracts in memory and calls Alibaba Cloud Qwen; nothing is persisted.</p>
+    </div>
+    <span class="chip warn">BILLABLE UPSTREAM CALL</span>
+  </div>
+
+  <div class="split-grid">
+    <form class="upload-form" method="post" action="/backend/extract" enctype="multipart/form-data">
+      <label for="document_type">Document type</label>
+      <select id="document_type" name="document_type">
+        <option value="INVOICE">Invoice</option>
+        <option value="APPLICATION">Application</option>
+        <option value="PURCHASE_ORDER">Purchase order</option>
+        <option value="TRANSPORT_DOCUMENT">Transport document</option>
+        <option value="PACKING_LIST">Packing list</option>
+      </select>
+      <div class="upload-zone">
+        <span class="upload-icon">⇪</span>
+        <strong>Choose one PDF or image</strong>
+        <span>Text-layer PDF → Qwen-Plus; scanned PDF/image → Qwen-OCR, with Qwen-VL fallback</span>
+        <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp" required>
+      </div>
+      <p class="hint">Max 20 MB. Scanned PDFs are OCR'd up to 3 pages. The call is synchronous and can take several seconds.</p>
+      <button class="btn primary wide" type="submit">Send to backend</button>
+    </form>
+
+    <div>
+      {% if extraction %}
+        {% if extraction.ok %}
+        <div class="callout ok">
+          <strong>{{ extraction.filename }} · {{ extraction.result.fields|length }} field(s)</strong>
+          <span>{{ extraction.result.model }} · source {{ extraction.result.source }} · {{ extraction.at }}</span>
+        </div>
+        {% if extraction.result.warnings %}
+        <ul class="hint">
+          {% for warning in extraction.result.warnings %}<li>{{ warning }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Field</th><th>Value</th><th class="num">Conf.</th><th class="num">Page</th><th>Source text</th></tr></thead>
+            <tbody>
+              {% for f in extraction.result.fields %}
+              <tr>
+                <td class="mono">{{ f.field }}</td>
+                <td>{{ f.value }}</td>
+                <td class="num mono">{{ '%.2f'|format(f.confidence) if f.confidence is not none else '—' }}</td>
+                <td class="num mono">{{ f.page if f.page is not none else '—' }}</td>
+                <td class="small muted">{{ f.source_text or '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="callout danger">
+          <strong>Extraction failed · {{ extraction.filename }}</strong>
+          <span>{{ extraction.error }}</span>
+        </div>
+        {% endif %}
+      {% else %}
+      <div class="callout neutral">
+        <strong>No extraction run yet</strong>
+        <span>Upload a file to exercise the full UI → FastAPI → Alibaba Cloud path. The structured result appears here.</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
